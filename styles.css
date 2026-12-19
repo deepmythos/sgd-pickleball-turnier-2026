@@ -503,14 +503,6 @@ select:focus-visible,
   font-variant-numeric: tabular-nums;
 }
 
-.usap-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: center;
-  margin-bottom: 8px;
-}
-
 .btn-chip-sm {
   height: 28px;
   padding: 0 10px;

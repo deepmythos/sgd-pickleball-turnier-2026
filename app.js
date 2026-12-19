@@ -4204,48 +4204,6 @@
       });
     });
 
-    // USAP Official Rulebook presets (Forfeit = target:0, Retirement = keep retiring pts, opponent min win-by-2)
-    document.getElementById("forfeitT1Btn").addEventListener("click", () => {
-      const rule = getActiveScoreRule();
-      modalStatus = "final";
-      document.getElementById("scoreInput1").value = rule.target;
-      document.getElementById("scoreInput2").value = 0;
-      document.getElementById("scoreNoteInput").value = "Forfeit";
-      document.getElementById("scoreError").textContent = "";
-      updateScoreModalVisuals();
-    });
-    document.getElementById("forfeitT2Btn").addEventListener("click", () => {
-      const rule = getActiveScoreRule();
-      modalStatus = "final";
-      document.getElementById("scoreInput1").value = 0;
-      document.getElementById("scoreInput2").value = rule.target;
-      document.getElementById("scoreNoteInput").value = "Forfeit";
-      document.getElementById("scoreError").textContent = "";
-      updateScoreModalVisuals();
-    });
-    document.getElementById("retireT1Btn").addEventListener("click", () => {
-      const rule = getActiveScoreRule();
-      const parsed = parseStrictInt(document.getElementById("scoreInput1").value);
-      const calc = computeRetirementScore(parsed.value ?? 0, rule.target, rule.winBy, rule.maxCap);
-      modalStatus = "final";
-      document.getElementById("scoreInput1").value = calc.ret;
-      document.getElementById("scoreInput2").value = calc.win;
-      document.getElementById("scoreNoteInput").value = "Retired";
-      document.getElementById("scoreError").textContent = "";
-      updateScoreModalVisuals();
-    });
-    document.getElementById("retireT2Btn").addEventListener("click", () => {
-      const rule = getActiveScoreRule();
-      const parsed = parseStrictInt(document.getElementById("scoreInput2").value);
-      const calc = computeRetirementScore(parsed.value ?? 0, rule.target, rule.winBy, rule.maxCap);
-      modalStatus = "final";
-      document.getElementById("scoreInput1").value = calc.win;
-      document.getElementById("scoreInput2").value = calc.ret;
-      document.getElementById("scoreNoteInput").value = "Retired";
-      document.getElementById("scoreError").textContent = "";
-      updateScoreModalVisuals();
-    });
-
     document.querySelectorAll(".quick-chip").forEach((b) => {
       b.addEventListener("click", () => {
         document.getElementById(`scoreInput${b.dataset.setTeam}`).value = b.dataset.val;
