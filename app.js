@@ -7,6 +7,8 @@
   const PW_SALT = "pb_sgd_v1:";
   const DEFAULT_PW_HASH = "a63c5bb1df5631c9f0223562e45e86b4613dfdbcd3fb31364c2d8284b51aee02";
   const DEFAULT_SUPER_PW_HASH = "804a8cec6b0aa69dc467be2068cffa69046b02f483266ae14cc85641fe252e0d";
+  const REMOTE_STATE_URL = "/api/state";
+  const SYNC_POLL_MS = 5000;
   const SEED = window.PICKLEBALL_SEED_DATA;
 
   function clone(obj) {
@@ -243,6 +245,13 @@
       undoneToast: "Đã hoàn tác",
       unlockedToast: "Đã bật Admin",
       lockedToast: "Đã đăng xuất",
+      syncLoading: "Đang tải dữ liệu…",
+      syncSaving: "Đang lưu…",
+      syncSaved: "Đã lưu lên máy chủ",
+      syncOffline: "Mất kết nối máy chủ — đang lưu tạm trên máy",
+      syncAuthError: "Không lưu được: phiên Admin hết hiệu lực, hãy đăng nhập lại",
+      syncConflict: "Dữ liệu vừa thay đổi từ thiết bị khác — đã tải bản mới nhất, anh vui lòng thao tác lại",
+      syncRemoteUpdated: "Đã cập nhật dữ liệu mới từ máy chủ",
       winRate: "Tỷ lệ thắng",
       recordWDL: "T-H-B",
       personalSchedule: "Lịch thi đấu",
@@ -454,6 +463,13 @@
       undoneToast: "Rückgängig gemacht",
       unlockedToast: "Admin aktiv",
       lockedToast: "Abgemeldet",
+      syncLoading: "Daten werden geladen…",
+      syncSaving: "Speichern…",
+      syncSaved: "Auf Server gespeichert",
+      syncOffline: "Keine Serververbindung — lokal zwischengespeichert",
+      syncAuthError: "Speichern fehlgeschlagen: Admin-Sitzung abgelaufen, bitte neu anmelden",
+      syncConflict: "Daten wurden auf einem anderen Gerät geändert — neueste Version geladen, bitte erneut versuchen",
+      syncRemoteUpdated: "Neue Daten vom Server geladen",
       winRate: "Siegquote",
       recordWDL: "S-U-N",
       personalSchedule: "Spielplan",
@@ -535,6 +551,10 @@
   // ============================================
   // STATE (Dynamic groups & matches + backward compatibility)
   // ============================================
+  let hadLocalState = false;
+  try {
+    hadLocalState = Boolean(localStorage.getItem(STORAGE_KEY));
+  } catch {}
   let state = loadState();
   let lang = state.lang || "vi";
   let authRole = sessionStorage.getItem(SESSION_ROLE_KEY) || (sessionStorage.getItem(SESSION_AUTH_KEY) === "1" ? "admin" : "viewer");
@@ -597,39 +617,227 @@
     };
   }
 
+  function normalizeState(parsed) {
+    const defFinals = createDefaultFinals();
+    if (!parsed || typeof parsed !== "object") return createDefaultState();
+    return {
+      ...createDefaultState(),
+      ...parsed,
+      pwHash: parsed.pwHash || DEFAULT_PW_HASH,
+      superPwHash: parsed.superPwHash || DEFAULT_SUPER_PW_HASH,
+      meta: { ...clone(SEED.meta), ...(parsed.meta || {}) },
+      config: { ...clone(SEED.config), ...(parsed.config || {}) },
+      groups: Array.isArray(parsed.groups) && parsed.groups.length ? parsed.groups : clone(SEED.groups),
+      matches: Array.isArray(parsed.matches) ? parsed.matches : clone(SEED.matches),
+      results: parsed.results && typeof parsed.results === "object" ? parsed.results : {},
+      finals: {
+        gold: { ...defFinals.gold, ...(parsed.finals?.gold || {}) },
+        silver: { ...defFinals.silver, ...(parsed.finals?.silver || {}) }
+      },
+      audit: Array.isArray(parsed.audit) ? parsed.audit : []
+    };
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return createDefaultState();
-      const parsed = JSON.parse(raw);
-      const defFinals = createDefaultFinals();
-      return {
-        ...createDefaultState(),
-        ...parsed,
-        pwHash: parsed.pwHash || DEFAULT_PW_HASH,
-        superPwHash: parsed.superPwHash || DEFAULT_SUPER_PW_HASH,
-        meta: { ...clone(SEED.meta), ...(parsed.meta || {}) },
-        config: { ...clone(SEED.config), ...(parsed.config || {}) },
-        groups: Array.isArray(parsed.groups) && parsed.groups.length ? parsed.groups : clone(SEED.groups),
-        matches: Array.isArray(parsed.matches) ? parsed.matches : clone(SEED.matches),
-        results: parsed.results && typeof parsed.results === "object" ? parsed.results : {},
-        finals: {
-          gold: { ...defFinals.gold, ...(parsed.finals?.gold || {}) },
-          silver: { ...defFinals.silver, ...(parsed.finals?.silver || {}) }
-        },
-        audit: Array.isArray(parsed.audit) ? parsed.audit : []
-      };
+      return normalizeState(JSON.parse(raw));
     } catch {
       return createDefaultState();
     }
   }
 
-  function saveState() {
+  function writeLocalCache() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
       console.error("Save failed:", e);
     }
+  }
+
+  function saveState() {
+    writeLocalCache();
+    if (remoteAvailable() && isUnlocked) {
+      hadLocalState = true;
+      queueRemotePush();
+    }
+  }
+
+  // ============================================
+  // SERVER SYNC (/api/state → Vercel Blob)
+  // ============================================
+  let remoteRev = null;
+  let remoteSyncReady = false;
+  let syncStatus = remoteAvailable() ? "loading" : "offline";
+  let pushTimer = null;
+  let pushing = false;
+  let pushAgain = false;
+  let pulling = false;
+
+  function remoteAvailable() {
+    return typeof fetch === "function" && /^https?:$/.test(window.location.protocol);
+  }
+
+  function authHashForWrite() {
+    if (authRole === "super") return state.superPwHash || DEFAULT_SUPER_PW_HASH;
+    if (authRole === "admin") return state.pwHash || DEFAULT_PW_HASH;
+    return DEFAULT_PW_HASH;
+  }
+
+  function isUserEditing() {
+    if (modalStack.length > 0) return true;
+    const el = document.activeElement;
+    if (!el) return false;
+    const tag = el.tagName;
+    if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") return false;
+    return String(el.value || "").length > 0;
+  }
+
+  function setSyncStatus(next) {
+    syncStatus = next;
+    renderSyncBadge();
+  }
+
+  function renderSyncBadge() {
+    const badge = document.getElementById("syncBadge");
+    if (!badge) return;
+    const keyMap = {
+      loading: "syncLoading",
+      saving: "syncSaving",
+      saved: "syncSaved",
+      offline: "syncOffline",
+      "auth-error": "syncAuthError"
+    };
+    const label = t(keyMap[syncStatus] || "syncOffline");
+    badge.className = "sync-badge sync-" + syncStatus;
+    badge.title = label;
+    badge.setAttribute("aria-label", label);
+    const txt = document.getElementById("syncBadgeText");
+    if (txt) txt.textContent = label;
+  }
+
+  function queueRemotePush(delay = 500) {
+    if (!remoteAvailable()) return;
+    if (pushTimer) clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => {
+      pushTimer = null;
+      pushRemoteState();
+    }, delay);
+  }
+
+  async function pushRemoteState() {
+    if (!remoteAvailable() || !isUnlocked) return;
+    if (pushing) {
+      pushAgain = true;
+      return;
+    }
+    pushing = true;
+    setSyncStatus("saving");
+    const headers = { "Content-Type": "application/json", "X-Admin-Hash": authHashForWrite() };
+    if (remoteRev) headers["X-Base-Rev"] = remoteRev;
+    try {
+      const res = await fetch(REMOTE_STATE_URL, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(state),
+        cache: "no-store"
+      });
+      if (res.status === 401) {
+        setSyncStatus("auth-error");
+        showToast(t("syncAuthError"), { error: true });
+        return;
+      }
+      if (res.status === 409) {
+        const data = await res.json().catch(() => ({}));
+        if (data && data.state) {
+          applyRemoteState(data);
+          showToast(t("syncConflict"), { error: true });
+        }
+        return;
+      }
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      remoteRev = data.rev || remoteRev;
+      remoteSyncReady = true;
+      setSyncStatus("saved");
+    } catch (e) {
+      console.error("Remote save failed:", e);
+      setSyncStatus("offline");
+    } finally {
+      pushing = false;
+      if (pushAgain) {
+        pushAgain = false;
+        queueRemotePush(100);
+      }
+    }
+  }
+
+  function applyRemoteState(data) {
+    if (!data || !data.state) return false;
+    state = normalizeState(data.state);
+    remoteRev = data.rev || null;
+    remoteSyncReady = true;
+    if (state.lang && state.lang !== lang) lang = state.lang;
+    writeLocalCache();
+    renderAll();
+    setSyncStatus("saved");
+    return true;
+  }
+
+  async function syncPull() {
+    if (!remoteAvailable() || pulling || pushing || pushTimer) return;
+    if (typeof document !== "undefined" && document.hidden && remoteSyncReady) return;
+    pulling = true;
+    try {
+      const res = await fetch(REMOTE_STATE_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+
+      if (!data || !data.state) {
+        // Server has nothing stored yet.
+        if (isUnlocked && hadLocalState) {
+          // Seed the server from this admin's local data (first run after upgrade).
+          remoteRev = null;
+          queueRemotePush(50);
+          return;
+        }
+        if (!remoteSyncReady) {
+          remoteSyncReady = true;
+          setSyncStatus("saved");
+        }
+        return;
+      }
+
+      const isFirst = !remoteSyncReady;
+      if (!isFirst && data.rev === remoteRev) {
+        if (syncStatus !== "saved") setSyncStatus("saved");
+        return;
+      }
+      if (!isFirst && isUserEditing()) return; // retry on the next poll
+
+      applyRemoteState(data);
+      if (!isFirst) showToast(t("syncRemoteUpdated"));
+    } catch (e) {
+      console.error("Remote load failed:", e);
+      if (syncStatus !== "saving") setSyncStatus("offline");
+    } finally {
+      pulling = false;
+    }
+  }
+
+  function initRemoteSync() {
+    if (!remoteAvailable()) {
+      setSyncStatus("offline");
+      return;
+    }
+    renderSyncBadge();
+    syncPull();
+    setInterval(() => syncPull(), SYNC_POLL_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) syncPull();
+    });
+    window.addEventListener("online", () => syncPull());
   }
 
   function t(key, vars = {}) {
@@ -1241,6 +1449,7 @@
       b.classList.toggle("active", b.dataset.tab === activeTab);
     });
 
+    renderSyncBadge();
     syncMobileNav();
     renderBottomNav();
   }
@@ -3846,6 +4055,7 @@
         updateHeaderUI();
         renderAll();
         showToast(t("unlockedToast"));
+        syncPull();
         if (typeof cb === "function") cb();
       } else {
         const err = document.getElementById("pwError");
@@ -4267,4 +4477,5 @@
 
   initEvents();
   renderAll();
+  initRemoteSync();
 })();

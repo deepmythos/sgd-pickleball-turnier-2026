@@ -14,3 +14,7 @@ desktop.ini
 *.zip
 *.log
 *.tmp
+
+# Dependencies & Vercel
+node_modules/
+.vercel/

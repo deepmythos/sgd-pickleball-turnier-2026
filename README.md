@@ -40,10 +40,22 @@ Statische, offline-fähige Web-App zur Turnierverwaltung, Ergebniserfassung, Tab
 
 Không cần cài đặt hay build step. Mở trực tiếp `index.html` bằng trình duyệt bất kỳ (hoạt động 100% offline qua `localStorage`).
 
-## Triển khai lên GitHub Pages / Deployment
+## Lưu dữ liệu trên máy chủ (Vercel + Vercel Blob)
 
-1. Tạo repository mới trên GitHub và đẩy mã nguồn lên nhánh `main`.
-2. Vào **Settings → Pages → Build and deployment**.
-3. Chọn **Source: Deploy from a branch**, **Branch: `main` / `/ (root)`**, nhấn **Save**.
+Trên bản deploy, dữ liệu giải đấu được lưu **tập trung trên máy chủ** (Vercel Blob, riêng tư) để mọi thiết bị dùng chung một bảng điểm:
 
-> **Lưu ý dữ liệu & bảo mật:** Ứng dụng lưu dữ liệu cục bộ trên trình duyệt (`localStorage`). Nên sao lưu file **JSON** định kỳ trong mục **Quản trị → Dữ liệu** (Admin chính) để dự phòng hoặc chuyển dữ liệu sang thiết bị khác.
+- `GET /api/state` — tải trạng thái giải (kèm revision `rev`).
+- `PUT /api/state` — ghi trạng thái giải lên máy chủ. Yêu cầu header `X-Admin-Hash` khớp hash mật khẩu Admin đang có hiệu lực; kèm `X-Base-Rev` để tránh ghi đè thay đổi từ thiết bị khác (lệch revision → `409` kèm bản mới nhất).
+- Trình duyệt vẫn cache dữ liệu trong `localStorage` để chạy offline / mở nhanh; khi có mạng, ứng dụng tự đồng bộ với máy chủ mỗi 5 giây và báo trạng thái ở huy hiệu cạnh nút **VI/DE**.
+- Chỉ tài khoản Admin mới ghi lên máy chủ; chế độ xem chỉ đọc và tự cập nhật khi bảng điểm thay đổi.
+- Lần đầu sau khi nâng cấp: nếu máy chủ còn trống và trình duyệt Admin đã có dữ liệu trong `localStorage`, dữ liệu đó được tự động đẩy lên máy chủ.
+
+> **Lưu ý:** phân quyền Admin vẫn là lớp bảo vệ phía trình duyệt (SHA-256) như thiết kế gốc của ứng dụng; máy chủ chỉ lưu/trả dữ liệu giải. Nên sao lưu **JSON** định kỳ trong **Quản trị → Dữ liệu** (Admin chính).
+
+## Triển khai / Deployment
+
+- Repo: `deepmythos/sgd-pickleball-turnier-2026` (nhánh `main`).
+- Vercel project: `sgd-pickleball-turnier-2026` (team `deep-vibe`), link với GitHub — mỗi lần push lên `main` sẽ tự build và deploy production.
+- Serverless function `api/state.js` dùng biến môi trường `BLOB_READ_WRITE_TOKEN` do Blob store `sgd-pickleball-state` cấp — không cần cấu hình thêm.
+- Chạy cục bộ kiểu tĩnh vẫn được (mở `index.html` hoặc serve bằng `python3 -m http.server`): khi không có `/api/state`, ứng dụng lưu hoàn toàn bằng `localStorage`.
+- Chạy cục bộ kèm API: `npm install` rồi `vercel dev`.

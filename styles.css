@@ -242,6 +242,48 @@ select:focus-visible,
   flex-shrink: 0;
 }
 
+.sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  max-width: 230px;
+  overflow: hidden;
+  transition: background-color var(--t-fast) var(--ease);
+}
+
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.sync-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sync-badge.sync-saved .sync-dot { background: #22c55e; }
+.sync-badge.sync-saving .sync-dot { background: #f59e0b; animation: syncPulse 1s ease-in-out infinite; }
+.sync-badge.sync-offline { background: rgba(239, 68, 68, 0.22); }
+.sync-badge.sync-offline .sync-dot,
+.sync-badge.sync-auth-error .sync-dot { background: #ef4444; }
+.sync-badge.sync-auth-error { background: rgba(239, 68, 68, 0.3); }
+
+@keyframes syncPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
 .lang-switch {
   display: inline-flex;
   background: rgba(255, 255, 255, 0.12);
@@ -3372,6 +3414,15 @@ body.is-mobile .brand-meta {
 
 body.is-mobile .header-actions {
   gap: 6px;
+}
+
+body.is-mobile .sync-badge {
+  height: 26px;
+  padding: 0 8px;
+}
+
+body.is-mobile .sync-badge .sync-text {
+  display: none;
 }
 
 body.is-mobile .lang-btn {
