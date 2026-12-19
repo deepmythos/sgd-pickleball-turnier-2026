@@ -245,31 +245,22 @@ select:focus-visible,
 .sync-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  width: 28px;
   height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
+  padding: 0;
+  border-radius: 50%;
   background: rgba(255, 255, 255, 0.12);
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  max-width: 230px;
-  overflow: hidden;
+  flex-shrink: 0;
   transition: background-color var(--t-fast) var(--ease);
 }
 
 .sync-dot {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: #cbd5e1;
   flex-shrink: 0;
-}
-
-.sync-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .sync-badge.sync-saved .sync-dot { background: #22c55e; }
@@ -3417,12 +3408,8 @@ body.is-mobile .header-actions {
 }
 
 body.is-mobile .sync-badge {
+  width: 26px;
   height: 26px;
-  padding: 0 8px;
-}
-
-body.is-mobile .sync-badge .sync-text {
-  display: none;
 }
 
 body.is-mobile .lang-btn {

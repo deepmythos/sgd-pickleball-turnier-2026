@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS state (
+  id TEXT PRIMARY KEY,
+  body TEXT NOT NULL,
+  rev INTEGER NOT NULL,
+  updated_at TEXT NOT NULL
+);

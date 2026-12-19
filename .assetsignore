@@ -1,0 +1,18 @@
+# Only the app itself goes public on the Worker
+.git/
+.wrangler/
+.gitignore
+.assetsignore
+.nojekyll
+vercel.json
+wrangler.toml
+worker/
+api/
+node_modules/
+.vercel/
+package.json
+package-lock.json
+README.md
+*.md
+*.zip
+*.log
