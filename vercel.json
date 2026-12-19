@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "https://sgd-pickleball-turnier-2026.deepmythos-a43.workers.dev/$1"
+    }
+  ]
+}
