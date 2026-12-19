@@ -1302,9 +1302,14 @@
     el.style.zIndex = String(100 + modalStack.length * 20);
     el.classList.add("open");
     el.setAttribute("aria-hidden", "false");
+    if (id === "playerModal") {
+      try {
+        if (!(history.state && history.state.pbPlayerModal)) history.pushState({ pbPlayerModal: true }, "");
+      } catch (e) {}
+    }
   }
 
-  function closeModal(id) {
+  function closeModal(id, opts = {}) {
     const el = document.getElementById(id);
     if (!el) return;
     const idx = modalStack.indexOf(id);
@@ -1316,6 +1321,11 @@
       document.getElementById("pwError").textContent = "";
       document.getElementById("pwInput").value = "";
       document.getElementById("pwInput").type = "password";
+    }
+    if (id === "playerModal" && !opts.fromHistory) {
+      try {
+        if (history.state && history.state.pbPlayerModal) history.back();
+      } catch (e) {}
     }
   }
 
@@ -3985,6 +3995,48 @@
         closeModal(modalStack[modalStack.length - 1]);
       }
     });
+
+    // Browser/gesture back closes the player page (history entry pushed on open)
+    window.addEventListener("popstate", (e) => {
+      const pm = document.getElementById("playerModal");
+      if (pm && pm.classList.contains("open") && !(e.state && e.state.pbPlayerModal)) {
+        closeModal("playerModal", { fromHistory: true });
+      }
+    });
+
+    // Mobile: swipe down on the player page header to dismiss (like a page back)
+    const playerPageEl = document.getElementById("playerModal");
+    if (playerPageEl) {
+      let touchStart = null;
+      const headerEl = playerPageEl.querySelector(".modal-header");
+      const cardEl = playerPageEl.querySelector(".modal");
+      if (headerEl && cardEl) {
+        headerEl.addEventListener("touchstart", (e) => {
+          if (!isMobile || e.touches.length !== 1) return;
+          touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+        }, { passive: true });
+        headerEl.addEventListener("touchmove", (e) => {
+          if (!touchStart || e.touches.length !== 1) return;
+          const dy = e.touches[0].clientY - touchStart.y;
+          const dx = Math.abs(e.touches[0].clientX - touchStart.x);
+          if (dy > 0 && dy > dx) cardEl.style.transform = `translateY(${Math.min(dy, 160)}px)`;
+        }, { passive: true });
+        headerEl.addEventListener("touchend", (e) => {
+          if (!touchStart) return;
+          const p = e.changedTouches[0];
+          const dy = p.clientY - touchStart.y;
+          const dx = Math.abs(p.clientX - touchStart.x);
+          const dt = Date.now() - touchStart.t;
+          touchStart = null;
+          cardEl.style.transform = "";
+          if (dy > 80 && dx < 60 && dt < 900) closeModal("playerModal");
+        });
+        headerEl.addEventListener("touchcancel", () => {
+          touchStart = null;
+          cardEl.style.transform = "";
+        });
+      }
+    }
 
     // Global delegated clicks
     document.body.addEventListener("click", (e) => {
