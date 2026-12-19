@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pickleball Turnier 2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" type="image/jpeg" href="assets/sgd-pickleball-logo.jpg" />
+  <meta name="theme-color" content="#044E8D" />
+</head>
+<body>
+  <!-- TOP NAVIGATION BAR -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand" id="brandBtn" role="button" tabindex="0">
+        <div class="brand-mark">
+          <img src="assets/sgd-pickleball-logo.jpg" alt="SG Dietzenbach Pickleball" class="brand-logo-img" />
+        </div>
+        <div class="brand-text">
+          <span class="brand-title" id="headerTitle">Pickleball Turnier 2026</span>
+          <span class="brand-meta tabular" id="headerMeta">20.10.2026 · 10:30–14:15</span>
+        </div>
+      </div>
+
+      <nav class="header-nav no-print" aria-label="Primary" id="mainNav">
+        <button class="nav-tab active" data-tab="overview" type="button" data-i18n="tabOverview">Tổng quan</button>
+        <button class="nav-tab" data-tab="schedule" type="button">
+          <span data-i18n="tabSchedule">Lịch thi đấu</span>
+          <span class="nav-count tabular" id="navMatchBadge">0/60</span>
+        </button>
+        <button class="nav-tab" data-tab="standings" type="button" data-i18n="tabStandings">Bảng xếp hạng</button>
+        <button class="nav-tab" data-tab="finals" type="button" data-i18n="tabFinals">Chung kết</button>
+        <button class="nav-tab" data-tab="players" type="button" data-i18n="tabPlayers">Vận động viên</button>
+        <button class="nav-tab" data-tab="admin" id="adminNavTab" type="button" data-i18n="tabAdmin" style="display:none;">Quản trị</button>
+      </nav>
+
+      <div class="header-actions no-print">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button class="lang-btn active" data-lang="vi" type="button">VI</button>
+          <button class="lang-btn" data-lang="de" type="button">DE</button>
+        </div>
+
+        <button class="icon-btn" id="printQuickBtn" type="button" title="In" aria-label="In">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+        </button>
+
+        <button class="auth-btn locked" id="authToggleBtn" type="button">
+          <span class="auth-icon" id="authIcon"></span>
+          <span id="authLabel">Admin</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-nav no-print" id="mobileNav"></div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="container">
+    <section class="tab-panel active" id="panel-overview"></section>
+    <section class="tab-panel" id="panel-schedule"></section>
+    <section class="tab-panel" id="panel-standings"></section>
+    <section class="tab-panel" id="panel-finals"></section>
+    <section class="tab-panel" id="panel-players"></section>
+    <section class="tab-panel" id="panel-admin"></section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="app-footer no-print">
+    <div class="footer-inner">
+      <span id="footerInfo">Pickleball Turnier 2026 · Courts 1–4</span>
+    </div>
+  </footer>
+
+  <!-- MODAL: PASSWORD UNLOCK -->
+  <div class="modal-backdrop" id="passwordModal" aria-hidden="true">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="pwModalTitle">
+      <div class="modal-header">
+        <h3 id="pwModalTitle">Admin</h3>
+        <button class="icon-close" data-close-modal="passwordModal" type="button" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <form id="passwordForm" class="modal-body" autocomplete="off">
+        <div class="field">
+          <label for="pwInput" data-i18n="pwLabel">Mật khẩu</label>
+          <div class="pw-input-wrap">
+            <input type="password" id="pwInput" placeholder="•••••••" autocomplete="current-password" required />
+            <button type="button" class="pw-eye" id="pwEyeBtn" aria-label="Hiện hoặc ẩn mật khẩu">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+          </div>
+          <p class="field-error" id="pwError" role="alert"></p>
+        </div>
+        <div class="modal-footer-inline">
+          <button type="button" class="btn btn-secondary" data-close-modal="passwordModal" data-i18n="cancel">Hủy</button>
+          <button type="submit" class="btn btn-primary" data-i18n="unlock">Đăng nhập</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SCORE ENTRY -->
+  <div class="modal-backdrop" id="scoreModal" aria-hidden="true">
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="scoreModalTitle">
+      <div class="modal-header">
+        <div>
+          <div class="score-modal-meta tabular" id="scoreModalBadges"></div>
+          <h3 id="scoreModalTitle">Trận #1</h3>
+        </div>
+        <button class="icon-close" data-close-modal="scoreModal" type="button" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <form id="scoreForm" class="modal-body" novalidate>
+        <input type="hidden" id="scoreMatchId" />
+        <input type="hidden" id="scoreMatchKind" value="vorrunde" />
+
+        <div class="status-segment" role="radiogroup" aria-label="Match status">
+          <button type="button" class="seg-btn" data-status="scheduled" data-i18n="statusScheduled">Chưa đấu</button>
+          <button type="button" class="seg-btn" data-status="live" data-i18n="statusLive">Đang diễn ra</button>
+          <button type="button" class="seg-btn active" data-status="final" data-i18n="statusFinal">Hoàn thành</button>
+        </div>
+
+        <div class="scoreboard-editor">
+          <div class="sb-side" id="sbTeam1Side">
+            <div class="sb-label" data-i18n="team1">Đội 1</div>
+            <div class="sb-players" id="sbTeam1Players"></div>
+            <div class="sb-control">
+              <button type="button" class="stepper-btn" data-step="-1" data-team="1" aria-label="Giảm 1">−</button>
+              <input type="number" id="scoreInput1" min="0" max="15" step="1" inputmode="numeric" placeholder="0" class="sb-num tabular" />
+              <button type="button" class="stepper-btn" data-step="1" data-team="1" aria-label="Tăng 1">+</button>
+            </div>
+            <div class="sb-quick" id="sbQuick1">
+              <button type="button" class="quick-chip tabular" data-set-team="1" data-val="11">11</button>
+              <button type="button" class="quick-chip tabular" data-set-team="1" data-val="13">13</button>
+              <button type="button" class="quick-chip tabular" data-set-team="1" data-val="15">15</button>
+            </div>
+          </div>
+
+          <div class="sb-divider">
+            <button type="button" class="swap-btn" id="swapScoresBtn" title="Đổi tỷ số" aria-label="Đổi tỷ số">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+            </button>
+          </div>
+
+          <div class="sb-side" id="sbTeam2Side">
+            <div class="sb-label" data-i18n="team2">Đội 2</div>
+            <div class="sb-players" id="sbTeam2Players"></div>
+            <div class="sb-control">
+              <button type="button" class="stepper-btn" data-step="-1" data-team="2" aria-label="Giảm 1">−</button>
+              <input type="number" id="scoreInput2" min="0" max="15" step="1" inputmode="numeric" placeholder="0" class="sb-num tabular" />
+              <button type="button" class="stepper-btn" data-step="1" data-team="2" aria-label="Tăng 1">+</button>
+            </div>
+            <div class="sb-quick" id="sbQuick2">
+              <button type="button" class="quick-chip tabular" data-set-team="2" data-val="11">11</button>
+              <button type="button" class="quick-chip tabular" data-set-team="2" data-val="13">13</button>
+              <button type="button" class="quick-chip tabular" data-set-team="2" data-val="15">15</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="usap-presets" id="usapPresets">
+          <button type="button" class="btn-chip-sm" id="forfeitT1Btn" data-i18n="forfeitT1">Forfeit Đ1</button>
+          <button type="button" class="btn-chip-sm" id="forfeitT2Btn" data-i18n="forfeitT2">Forfeit Đ2</button>
+          <button type="button" class="btn-chip-sm" id="retireT1Btn" data-i18n="retireT1">Dừng Đ1</button>
+          <button type="button" class="btn-chip-sm" id="retireT2Btn" data-i18n="retireT2">Dừng Đ2</button>
+        </div>
+
+        <p class="field-error" id="scoreError" role="alert"></p>
+
+        <div class="field">
+          <label for="scoreNoteInput" data-i18n="matchNote">Ghi chú</label>
+          <input type="text" id="scoreNoteInput" placeholder="Ghi chú" maxlength="120" />
+        </div>
+
+        <div class="score-modal-footer">
+          <div class="footer-left">
+            <button type="button" class="btn btn-danger-ghost btn-sm" id="clearScoreBtn" data-i18n="clearScore">Xóa kết quả</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="editMatchFromScoreBtn" data-i18n="editMatch">Sửa trận</button>
+          </div>
+          <div class="footer-right">
+            <button type="button" class="btn btn-secondary" data-close-modal="scoreModal" data-i18n="cancel">Hủy</button>
+            <button type="submit" class="btn btn-primary" data-i18n="saveResult">Lưu</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT MATCH -->
+  <div class="modal-backdrop" id="matchFormModal" aria-hidden="true">
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="matchFormTitle">
+      <div class="modal-header">
+        <h3 id="matchFormTitle">Thêm trận</h3>
+        <button class="icon-close" data-close-modal="matchFormModal" type="button" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <form id="matchForm" class="modal-body">
+        <input type="hidden" id="matchFormOrigId" />
+
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="mfId">#ID</label>
+            <input type="number" id="mfId" min="1" max="999" required />
+          </div>
+          <div class="field">
+            <label for="mfStart" data-i18n="startTime">Bắt đầu</label>
+            <input type="time" id="mfStart" required />
+          </div>
+          <div class="field">
+            <label for="mfEnd" data-i18n="endTime">Kết thúc</label>
+            <input type="time" id="mfEnd" required />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="mfGroup" data-i18n="group">Bảng</label>
+            <select id="mfGroup" required>
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+              <option value="D">D</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="mfCourt" data-i18n="court">Sân</label>
+            <select id="mfCourt" required>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="match-form-teams">
+          <div class="mf-team-box">
+            <div class="mf-team-title" data-i18n="team1">Đội 1</div>
+            <div class="field">
+              <label for="mfT1A">A</label>
+              <select id="mfT1A" required></select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="mfT1B">B</label>
+              <select id="mfT1B" required></select>
+            </div>
+          </div>
+          <div class="mf-team-box">
+            <div class="mf-team-title" data-i18n="team2">Đội 2</div>
+            <div class="field">
+              <label for="mfT2A">A</label>
+              <select id="mfT2A" required></select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="mfT2B">B</label>
+              <select id="mfT2B" required></select>
+            </div>
+          </div>
+        </div>
+
+        <p class="field-error" id="matchFormError" role="alert"></p>
+
+        <div class="score-modal-footer">
+          <button type="button" class="btn btn-danger-ghost btn-sm" id="deleteMatchBtn" data-i18n="deleteMatch">Xóa trận</button>
+          <div class="footer-right">
+            <button type="button" class="btn btn-secondary" data-close-modal="matchFormModal" data-i18n="cancel">Hủy</button>
+            <button type="submit" class="btn btn-primary" data-i18n="saveResult">Lưu</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT PLAYER -->
+  <div class="modal-backdrop" id="playerFormModal" aria-hidden="true">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="playerFormTitle">
+      <div class="modal-header">
+        <h3 id="playerFormTitle">Thêm VĐV</h3>
+        <button class="icon-close" data-close-modal="playerFormModal" type="button" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <form id="playerForm" class="modal-body" autocomplete="off">
+        <input type="hidden" id="pfOrigName" />
+        <input type="hidden" id="pfOrigGroup" />
+
+        <div class="field">
+          <label for="pfName" data-i18n="colPlayer">Vận động viên</label>
+          <input type="text" id="pfName" required maxlength="60" />
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="pfGroup" data-i18n="group">Bảng</label>
+            <select id="pfGroup" required>
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+              <option value="D">D</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pfSeed" data-i18n="seedLabel">Hạt giống</label>
+            <input type="number" id="pfSeed" min="1" max="99" required />
+          </div>
+        </div>
+
+        <p class="field-error" id="playerFormError" role="alert"></p>
+
+        <div class="score-modal-footer">
+          <button type="button" class="btn btn-danger-ghost btn-sm" id="deletePlayerBtn" data-i18n="deletePlayer">Xóa</button>
+          <div class="footer-right">
+            <button type="button" class="btn btn-secondary" data-close-modal="playerFormModal" data-i18n="cancel">Hủy</button>
+            <button type="submit" class="btn btn-primary" data-i18n="saveResult">Lưu</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PLAYER PROFILE -->
+  <div class="modal-backdrop" id="playerModal" aria-hidden="true">
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="playerModalTitle">
+      <div class="modal-header">
+        <div>
+          <div id="playerModalBadges" class="score-modal-meta tabular"></div>
+          <h3 id="playerModalTitle">Vận động viên</h3>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="editPlayerFromModalBtn" style="display:none;" data-i18n="edit">Sửa</button>
+          <button class="icon-close" data-close-modal="playerModal" type="button" aria-label="Đóng">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      </div>
+      <div class="modal-body" id="playerModalBody"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CHANGE PASSWORD -->
+  <div class="modal-backdrop" id="changePwModal" aria-hidden="true">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="changePwTitle">
+      <div class="modal-header">
+        <h3 id="changePwTitle" data-i18n="changePwTitle">Đổi mật khẩu</h3>
+        <button class="icon-close" data-close-modal="changePwModal" type="button" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <form id="changePwForm" class="modal-body" autocomplete="off">
+        <div class="field">
+          <label for="changePwTarget" data-i18n="pwTarget">Tài khoản</label>
+          <select id="changePwTarget">
+            <option value="admin">Admin</option>
+            <option value="super">Admin chính</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="oldPwInput" data-i18n="oldPw">Mật khẩu Admin chính</label>
+          <input type="password" id="oldPwInput" required />
+        </div>
+        <div class="field">
+          <label for="newPwInput" data-i18n="newPw">Mật khẩu mới</label>
+          <input type="password" id="newPwInput" minlength="4" required />
+        </div>
+        <div class="field">
+          <label for="confirmPwInput" data-i18n="confirmPw">Xác nhận</label>
+          <input type="password" id="confirmPwInput" minlength="4" required />
+        </div>
+        <p class="field-error" id="changePwError" role="alert"></p>
+        <div class="modal-footer-inline">
+          <button type="button" class="btn btn-secondary" data-close-modal="changePwModal" data-i18n="cancel">Hủy</button>
+          <button type="submit" class="btn btn-primary" data-i18n="updatePw">Cập nhật</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRM DIALOG -->
+  <div class="modal-backdrop" id="confirmModal" aria-hidden="true">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="modal-header">
+        <h3 id="confirmTitle" data-i18n="confirm">Xác nhận</h3>
+        <button class="icon-close" data-close-modal="confirmModal" type="button" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" class="confirm-msg"></p>
+        <div class="modal-footer-inline">
+          <button type="button" class="btn btn-secondary" data-close-modal="confirmModal" data-i18n="cancel">Hủy</button>
+          <button type="button" class="btn btn-danger" id="confirmOkBtn" data-i18n="confirm">Xác nhận</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PRINT & REPORT STUDIO -->
+  <div class="modal-backdrop" id="printModal" aria-hidden="true">
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="printModalTitle">
+      <div class="modal-header">
+        <h3 id="printModalTitle" data-i18n="printStudioTitle">In báo cáo</h3>
+        <button class="icon-close" data-close-modal="printModal" type="button" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="print-options-list">
+          <label class="print-opt">
+            <input type="checkbox" id="prCourtSheets" checked />
+            <div>
+              <div class="print-opt-title" data-i18n="prCourtSheets">Phiếu lịch thi đấu theo từng sân (4 trang A4)</div>
+              <div class="print-opt-sub" data-i18n="prCourtSheetsSub">Tên VĐV đầy đủ, kèm ô ghi điểm</div>
+            </div>
+          </label>
+          <label class="print-opt">
+            <input type="checkbox" id="prMatrix" />
+            <div>
+              <div class="print-opt-title" data-i18n="prMatrix">Lịch tổng hợp 4 sân (Ma trận)</div>
+              <div class="print-opt-sub" data-i18n="prMatrixSub">15 lượt giờ × 4 sân</div>
+            </div>
+          </label>
+          <label class="print-opt">
+            <input type="checkbox" id="prStandings" checked />
+            <div>
+              <div class="print-opt-title" data-i18n="prStandings">Bảng xếp hạng 4 bảng (A–D)</div>
+              <div class="print-opt-sub" data-i18n="prStandingsSub">Đủ 9 cột, không cắt chữ</div>
+            </div>
+          </label>
+          <label class="print-opt">
+            <input type="checkbox" id="prOverall" />
+            <div>
+              <div class="print-opt-title" data-i18n="prOverall">Bảng xếp hạng tổng (40 VĐV)</div>
+              <div class="print-opt-sub" data-i18n="prOverallSub">Đánh dấu suất Gold & Silber</div>
+            </div>
+          </label>
+          <label class="print-opt">
+            <input type="checkbox" id="prFinals" />
+            <div>
+              <div class="print-opt-title" data-i18n="prFinals">Vòng chung kết (Gold & Silber)</div>
+              <div class="print-opt-sub" data-i18n="prFinalsSub">Đội hình 1+8, 2+7, 3+6, 4+5 & nhánh đấu</div>
+            </div>
+          </label>
+        </div>
+
+        <div class="form-grid-2" style="margin-top:12px;">
+          <div class="field" style="margin-bottom:0;">
+            <label for="prOrientation" data-i18n="prOrientation">Hướng giấy A4</label>
+            <select id="prOrientation">
+              <option value="landscape" data-i18n="prLandscape">Ngang (Landscape)</option>
+              <option value="portrait" data-i18n="prPortrait">Dọc (Portrait)</option>
+            </select>
+          </div>
+          <div class="field" style="margin-bottom:0;justify-content:flex-end;">
+            <label class="field-check" style="margin:0;height:36px;">
+              <input type="checkbox" id="prBlankBoxes" checked />
+              <span data-i18n="prBlankBoxes">Ô ghi điểm tay</span>
+            </label>
+          </div>
+        </div>
+
+        <p class="field-error" id="printError" role="alert"></p>
+
+        <div class="score-modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" id="downloadPrintHtmlBtn" data-i18n="prDownloadHtml">Tải HTML</button>
+          <div class="footer-right">
+            <button type="button" class="btn btn-secondary" id="openPrintPreviewBtn" data-i18n="prPreview">Xem trước</button>
+            <button type="button" class="btn btn-primary" id="executePrintBtn" data-i18n="print">In ngay</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE BOTTOM TAB BAR (iOS HIG style — visible in mobile mode only) -->
+  <nav class="bottom-nav no-print" id="bottomNav" aria-label="Mobile Navigation"></nav>
+
+  <!-- TOAST STACK -->
+  <div class="toast-container no-print" id="toastContainer" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
