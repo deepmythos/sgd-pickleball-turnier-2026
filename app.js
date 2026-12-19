@@ -2341,8 +2341,8 @@
               </div>
               <div class="bracket-col">
                 <div class="bracket-col-title">${t("finalMatchLabel")} · ${t("thirdPlaceLabel")}</div>
-                ${renderBracketMatchCard(div.key, bracket.final, t("finalMatchLabel"), `${t("winnerOf")} SF1`, `${t("winnerOf")} SF2`, true)}
-                ${renderBracketMatchCard(div.key, bracket.third, t("thirdPlaceLabel"), `${t("loserOf")} SF1`, `${t("loserOf")} SF2`, false)}
+                ${renderBracketMatchCard(div.key, bracket.final, t("finalMatchLabel"), `${t("winnerOf")} ${t("semifinalLabel")} 1`, `${t("winnerOf")} ${t("semifinalLabel")} 2`, true)}
+                ${renderBracketMatchCard(div.key, bracket.third, t("thirdPlaceLabel"), `${t("loserOf")} ${t("semifinalLabel")} 1`, `${t("loserOf")} ${t("semifinalLabel")} 2`, false)}
               </div>
             </div>
 
@@ -3459,8 +3459,8 @@
               <tbody>
                 ${matchRow(`${t("semifinalLabel")} 1 (1+8 vs 4+5)`, br.sf1, "1+8", "4+5")}
                 ${matchRow(`${t("semifinalLabel")} 2 (2+7 vs 3+6)`, br.sf2, "2+7", "3+6")}
-                ${matchRow(t("finalMatchLabel"), br.final, `${t("winnerOf")} SF1`, `${t("winnerOf")} SF2`)}
-                ${matchRow(t("thirdPlaceLabel"), br.third, `${t("loserOf")} SF1`, `${t("loserOf")} SF2`)}
+                ${matchRow(t("finalMatchLabel"), br.final, `${t("winnerOf")} ${t("semifinalLabel")} 1`, `${t("winnerOf")} ${t("semifinalLabel")} 2`)}
+                ${matchRow(t("thirdPlaceLabel"), br.third, `${t("loserOf")} ${t("semifinalLabel")} 1`, `${t("loserOf")} ${t("semifinalLabel")} 2`)}
               </tbody>
             </table>
           </div>`;
