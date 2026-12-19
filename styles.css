@@ -637,24 +637,6 @@ select:focus-visible,
   color: var(--negative);
 }
 
-.court-last-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 12px;
-  background: var(--surface-raised);
-  border-radius: var(--r-sm);
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.court-last-row strong {
-  color: var(--sgd-navy);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
 .court-card-foot {
   padding: 12px 16px;
   background: var(--surface-raised);

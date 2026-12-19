@@ -1628,8 +1628,6 @@
         const live = courtMatches.find((m) => getMatchResult(m.id).status === "live");
         const next = courtMatches.find((m) => getMatchResult(m.id).status === "scheduled");
         const focusMatch = live || next || null;
-        const lastDone = done.length ? done[done.length - 1] : null;
-        const lastRes = lastDone ? getMatchResult(lastDone.id) : null;
 
         return `
           <div class="court-card">
@@ -1649,15 +1647,6 @@
                       ${renderMatchCard(focusMatch, { compact: true, hideCourt: true, hideGroup: true })}
                     </div>`
                   : `<div class="empty-state">${t("allDoneCourt")}</div>`
-              }
-
-              ${
-                lastDone
-                  ? `<div class="court-last-row">
-                      <span>${t("lastResult")} · #${lastDone.id} (${lastDone.start})</span>
-                      <strong>${lastRes.s1} : ${lastRes.s2}</strong>
-                    </div>`
-                  : ""
               }
             </div>
 
