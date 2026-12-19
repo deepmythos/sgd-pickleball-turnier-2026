@@ -156,6 +156,7 @@
       liveCourtsTitle: "4 sân thi đấu",
       currentLive: "Đang thi đấu",
       nextMatch: "Kế tiếp",
+      justFinished: "Vừa xong",
       lastResult: "Gần nhất",
       allDoneCourt: "Hoàn thành tất cả",
       openCourtSchedule: "Xem lịch sân",
@@ -374,6 +375,7 @@
       liveCourtsTitle: "4 Courts",
       currentLive: "Aktuell",
       nextMatch: "Nächstes",
+      justFinished: "Soeben beendet",
       lastResult: "Letztes",
       allDoneCourt: "Alles beendet",
       openCourtSchedule: "Court-Plan",
@@ -1625,9 +1627,34 @@
           .filter((m) => m.group === g.id)
           .sort((a, b) => a.start.localeCompare(b.start) || a.id - b.id);
         const done = courtMatches.filter((m) => isValidFinal(getMatchResult(m.id)));
-        const live = courtMatches.find((m) => getMatchResult(m.id).status === "live");
-        const next = courtMatches.find((m) => getMatchResult(m.id).status === "scheduled");
-        const focusMatch = live || next || null;
+        const live = courtMatches.find((m) => getMatchResult(m.id).status === "live") || null;
+        const next = courtMatches.find((m) => getMatchResult(m.id).status === "scheduled") || null;
+        const lastDone = done.length ? done[done.length - 1] : null;
+
+        const slotBox = (labelKey, match, isLive) => `
+              <div>
+                <div class="court-slot-label ${isLive ? "is-live" : ""}">
+                  ${isLive ? '<span class="live-dot"></span>' : ""}
+                  <span>${t(labelKey)}</span>
+                </div>
+                ${renderMatchCard(match, { compact: true, hideCourt: true, hideGroup: true })}
+              </div>`;
+
+        // Người xem: ưu tiên Đang thi đấu > Vừa xong > Kế tiếp (chỉ 1 ô).
+        // Admin: hiện cả 3 ô nếu có.
+        const slots = isUnlocked
+          ? [
+              live ? slotBox("currentLive", live, true) : "",
+              lastDone ? slotBox("justFinished", lastDone) : "",
+              next ? slotBox("nextMatch", next) : ""
+            ].filter(Boolean)
+          : live
+            ? [slotBox("currentLive", live, true)]
+            : lastDone
+              ? [slotBox("justFinished", lastDone)]
+              : next
+                ? [slotBox("nextMatch", next)]
+                : [];
 
         return `
           <div class="court-card">
@@ -1637,17 +1664,7 @@
             </div>
 
             <div class="court-card-body">
-              ${
-                focusMatch
-                  ? `<div>
-                      <div class="court-slot-label ${live ? "is-live" : ""}">
-                        ${live ? '<span class="live-dot"></span>' : ""}
-                        <span>${live ? t("currentLive") : t("nextMatch")}</span>
-                      </div>
-                      ${renderMatchCard(focusMatch, { compact: true, hideCourt: true, hideGroup: true })}
-                    </div>`
-                  : `<div class="empty-state">${t("allDoneCourt")}</div>`
-              }
+              ${slots.length ? slots.join("") : `<div class="empty-state">${t("allDoneCourt")}</div>`}
             </div>
 
             <div class="court-card-foot">
