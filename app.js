@@ -617,10 +617,70 @@
     };
   }
 
+  // Chuẩn hoá tên VĐV cũ (thiếu dấu / viết thường / thiếu khoảng cách) → tên hiển thị thống nhất.
+  // Chạy mỗi lần nạp state nên dữ liệu localStorage / máy chủ cũ cũng được đổi theo, không mất kết quả.
+  const PLAYER_NAME_FIXES = {
+    "Bui Tan Tai": "Bùi Tấn Tài",
+    "Hong Tri Vuong": "Hồng Trí Vương",
+    "Bui Minh Nghia": "Bùi Minh Nghĩa",
+    "Hoang Phuong MLtravel": "Hoàng Phương (MLtravel)",
+    "Phu Duc Nguyen": "Phú Đức Nguyễn",
+    "Minh Huong Pham": "Minh Hương Phạm",
+    "Pinky nguyen": "Pinky Nguyễn",
+    "a Lan Viettin": "A Lan (Viettin)",
+    "Tùng Sovo": "Tùng (Sovo)",
+    "Edi Vu": "Edi Vũ",
+    "Bui Son Tung": "Bùi Sơn Tùng",
+    "Mai Anh Nguyen": "Mai Anh Nguyễn",
+    "Quynh Huong Nguyen": "Quỳnh Hương Nguyễn",
+    "Kim Phung Nguyen": "Kim Phụng Nguyễn",
+    "Duc Hai": "Đức Hải",
+    "Elisa Pham": "Elisa Phạm",
+    "Hai Long": "Hải Long",
+    "Cam Nhung": "Cẩm Nhung",
+    "Ngan Ha Tran": "Ngân Hà Trần",
+    "nguyên hoang long": "Nguyễn Hoàng Long",
+    "Tran Duc Phong": "Trần Đức Phong",
+    "Hung Anh Nguyen": "Hùng Anh Nguyễn",
+    "Hoang GNS": "Hoàng (GNS)",
+    "Nam Son sovo": "Nam Sơn (Sovo)",
+    "Jenny Quynh": "Jenny Quỳnh"
+  };
+
+  function fixPlayerName(name) {
+    return typeof name === "string" && Object.prototype.hasOwnProperty.call(PLAYER_NAME_FIXES, name)
+      ? PLAYER_NAME_FIXES[name]
+      : name;
+  }
+
+  function applyPlayerNameFixes(st) {
+    if (!st || typeof st !== "object") return st;
+    if (Array.isArray(st.groups)) {
+      st.groups = st.groups.map((g) => ({
+        ...g,
+        players: Array.isArray(g.players)
+          ? g.players.map((p) => {
+              if (typeof p === "string") return fixPlayerName(p);
+              if (p && typeof p === "object" && typeof p.name === "string") return { ...p, name: fixPlayerName(p.name) };
+              return p;
+            })
+          : g.players
+      }));
+    }
+    if (Array.isArray(st.matches)) {
+      st.matches = st.matches.map((m) => ({
+        ...m,
+        team1: Array.isArray(m.team1) ? m.team1.map(fixPlayerName) : m.team1,
+        team2: Array.isArray(m.team2) ? m.team2.map(fixPlayerName) : m.team2
+      }));
+    }
+    return st;
+  }
+
   function normalizeState(parsed) {
     const defFinals = createDefaultFinals();
     if (!parsed || typeof parsed !== "object") return createDefaultState();
-    return {
+    return applyPlayerNameFixes({
       ...createDefaultState(),
       ...parsed,
       pwHash: parsed.pwHash || DEFAULT_PW_HASH,
@@ -635,7 +695,7 @@
         silver: { ...defFinals.silver, ...(parsed.finals?.silver || {}) }
       },
       audit: Array.isArray(parsed.audit) ? parsed.audit : []
-    };
+    });
   }
 
   function loadState() {
