@@ -18,6 +18,14 @@ function json(body, status = 200) {
   });
 }
 
+// Vercel Blob returns strong ETags from put() (") and weak ETags from get() (W/").
+// Expose one stable revision string to clients and keep the raw ETag for ifMatch.
+function normEtag(v) {
+  return String(v || "")
+    .replace(/^W\//, "")
+    .replace(/^"|"$/g, "");
+}
+
 async function readStored() {
   const res = await get(PATHNAME, { access: "private", useCache: false });
   if (!res || res.statusCode !== 200 || !res.stream) return null;
@@ -32,16 +40,21 @@ async function readStored() {
   const state = payload.state && typeof payload.state === "object" ? payload.state : payload;
   return {
     state,
-    rev: res.blob.etag,
+    rawRev: res.blob.etag,
+    rev: normEtag(res.blob.etag),
     updatedAt: payload.updatedAt || null
   };
+}
+
+function publicView(cur) {
+  if (!cur) return { state: null, rev: null, updatedAt: null };
+  return { state: cur.state, rev: cur.rev, updatedAt: cur.updatedAt };
 }
 
 export async function GET() {
   try {
     const cur = await readStored();
-    if (!cur) return json({ state: null, rev: null, updatedAt: null });
-    return json(cur);
+    return json(publicView(cur));
   } catch (e) {
     return json({ error: "read_failed", message: String((e && e.message) || e) }, 500);
   }
@@ -81,9 +94,9 @@ export async function PUT(request) {
   );
   if (!allowed.has(authHash)) return json({ error: "unauthorized" }, 401);
 
-  const baseRev = request.headers.get("x-base-rev") || "";
+  const baseRev = normEtag(request.headers.get("x-base-rev") || "");
   if (cur && baseRev && baseRev !== cur.rev) {
-    return json({ error: "conflict", ...cur }, 409);
+    return json({ error: "conflict", ...publicView(cur) }, 409);
   }
 
   try {
@@ -93,16 +106,16 @@ export async function PUT(request) {
       addRandomSuffix: false,
       contentType: "application/json"
     };
-    if (cur && cur.rev) opts.ifMatch = cur.rev;
+    if (cur && cur.rawRev) opts.ifMatch = cur.rawRev;
     const blob = await put(PATHNAME, bodyText, opts);
-    return json({ ok: true, rev: blob.etag, updatedAt: new Date().toISOString() });
+    return json({ ok: true, rev: normEtag(blob.etag), updatedAt: new Date().toISOString() });
   } catch (e) {
     if (e instanceof BlobPreconditionFailedError || (e && e.name === "BlobPreconditionFailedError")) {
       let latest = null;
       try {
         latest = await readStored();
       } catch {}
-      return json({ error: "conflict", ...(latest || { state: null, rev: null, updatedAt: null }) }, 409);
+      return json({ error: "conflict", ...publicView(latest) }, 409);
     }
     return json({ error: "write_failed", message: String((e && e.message) || e) }, 500);
   }
