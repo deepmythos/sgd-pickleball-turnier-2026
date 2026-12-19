@@ -106,7 +106,8 @@ export async function PUT(request) {
       addRandomSuffix: false,
       contentType: "application/json"
     };
-    if (cur && cur.rawRev) opts.ifMatch = cur.rawRev;
+    // ifMatch must be a strong ETag ("abc"); get() may report a weak one (W/"abc").
+    if (cur && cur.rev) opts.ifMatch = `"${cur.rev}"`;
     const blob = await put(PATHNAME, bodyText, opts);
     return json({ ok: true, rev: normEtag(blob.etag), updatedAt: new Date().toISOString() });
   } catch (e) {
