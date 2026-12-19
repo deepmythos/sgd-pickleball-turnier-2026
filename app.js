@@ -8,7 +8,7 @@
   const DEFAULT_PW_HASH = "a63c5bb1df5631c9f0223562e45e86b4613dfdbcd3fb31364c2d8284b51aee02";
   const DEFAULT_SUPER_PW_HASH = "804a8cec6b0aa69dc467be2068cffa69046b02f483266ae14cc85641fe252e0d";
   const REMOTE_STATE_URL = "/api/state";
-  const SYNC_POLL_MS = 10000;
+  const SYNC_POLL_MS = 3000;
   const SEED = window.PICKLEBALL_SEED_DATA;
 
   function clone(obj) {
@@ -736,8 +736,6 @@
   let pushing = false;
   let pushAgain = false;
   let pulling = false;
-  let liveStream = null;
-  let liveStreamOpen = false;
 
   function remoteAvailable() {
     return typeof fetch === "function" && /^https?:$/.test(window.location.protocol);
@@ -890,29 +888,6 @@
     }
   }
 
-  // Server-Sent Events: the server pushes the new revision the moment it changes.
-  function startLiveStream() {
-    if (typeof EventSource === "undefined") return;
-    try {
-      if (liveStream) liveStream.close();
-      const base = REMOTE_STATE_URL.replace(/\/state$/, "/events");
-      const rev = remoteRev ? `?rev=${encodeURIComponent(remoteRev)}` : "";
-      liveStream = new EventSource(base + rev);
-      liveStream.addEventListener("open", () => {
-        liveStreamOpen = true;
-      });
-      liveStream.addEventListener("update", () => {
-        liveStreamOpen = true;
-        syncPull();
-      });
-      liveStream.addEventListener("error", () => {
-        liveStreamOpen = false; // EventSource reconnects by itself; polling covers the gap
-      });
-    } catch (e) {
-      console.error("Live stream failed:", e);
-    }
-  }
-
   async function initRemoteSync() {
     if (!remoteAvailable()) {
       setSyncStatus("offline");
@@ -920,10 +895,7 @@
     }
     renderSyncBadge();
     await syncPull();
-    startLiveStream();
-    setInterval(() => {
-      if (!liveStreamOpen) syncPull();
-    }, SYNC_POLL_MS);
+    setInterval(() => syncPull(), SYNC_POLL_MS);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) syncPull();
     });
