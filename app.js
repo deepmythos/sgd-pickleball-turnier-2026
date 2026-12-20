@@ -329,6 +329,23 @@
       matchMovedToast: "Đã chuyển #{id} → Sân {c} ({t})",
       playerSwappedToast: "Đã đổi {a} ↔ {b}",
       playerDupInMatch: "VĐV bị trùng trong trận",
+      hideFinalsTabLabel: "Ẩn tab Chung kết (bật lại trong Quản trị)",
+      hideFinalsTabBtn: "Ẩn tab Chung kết",
+      finalsTabHiddenToast: "Đã ẩn tab Chung kết",
+      arrangeTeamsBtn: "Xếp đội",
+      arrangeManualTag: "Xếp tay",
+      arrangeModalTitle: "Xếp đội trận",
+      arrangeTeamA: "Đội A",
+      arrangeTeamB: "Đội B",
+      arrangeNone: "— Trống —",
+      arrangeAutoBtn: "Theo thể lệ",
+      arrangeAutoToast: "Đã trả về theo thể lệ",
+      arrangeSaveBtn: "Lưu",
+      arrangeSameTeamErr: "Hai đội phải khác nhau",
+      arrangeSavedToast: "Đã lưu cách xếp đội",
+      arrangeResetBtn: "Xếp lại theo thể lệ",
+      arrangeResetConfirm: "Xoá mọi xếp tay ở vòng Chung kết?",
+      arrangeResetToast: "Đã xếp lại theo thể lệ",
       edit: "Sửa"
     },
     de: {
@@ -550,6 +567,23 @@
       matchMovedToast: "Verschoben #{id} → Court {c} ({t})",
       playerSwappedToast: "Getauscht {a} ↔ {b}",
       playerDupInMatch: "Doppelter Spieler im Match",
+      hideFinalsTabLabel: "Finale-Tab ausblenden (in Verwaltung wieder einschaltbar)",
+      hideFinalsTabBtn: "Finale-Tab ausblenden",
+      finalsTabHiddenToast: "Finale-Tab ausgeblendet",
+      arrangeTeamsBtn: "Teams wählen",
+      arrangeManualTag: "Manuell",
+      arrangeModalTitle: "Teams für Spiel",
+      arrangeTeamA: "Team A",
+      arrangeTeamB: "Team B",
+      arrangeNone: "— Leer —",
+      arrangeAutoBtn: "Nach Regel",
+      arrangeAutoToast: "Nach Regel zurückgesetzt",
+      arrangeSaveBtn: "Speichern",
+      arrangeSameTeamErr: "Teams müssen verschieden sein",
+      arrangeSavedToast: "Teams gespeichert",
+      arrangeResetBtn: "Nach Regel zurücksetzen",
+      arrangeResetConfirm: "Alle manuellen Teams im Finale löschen?",
+      arrangeResetToast: "Nach Regel zurückgesetzt",
       edit: "Bearbeiten"
     }
   };
@@ -681,6 +715,7 @@
       matches: clone(SEED.matches),
       results: {},
       finals: createDefaultFinals(),
+      finalsOverrides: { gold: {}, silver: {} },
       audit: []
     };
   }
@@ -701,6 +736,10 @@
       finals: {
         gold: { ...defFinals.gold, ...(parsed.finals?.gold || {}) },
         silver: { ...defFinals.silver, ...(parsed.finals?.silver || {}) }
+      },
+      finalsOverrides: {
+        gold: { ...(parsed.finalsOverrides?.gold || {}) },
+        silver: { ...(parsed.finalsOverrides?.silver || {}) }
       },
       audit: Array.isArray(parsed.audit) ? parsed.audit : []
     });
@@ -1179,9 +1218,16 @@
       if (!isValidFinal(r) || r.s1 === r.s2) return { win: null, lose: null };
       return r.s1 > r.s2 ? { win: a, lose: b } : { win: b, lose: a };
     };
+    const findTeam = (id) => (typeof id === "string" && id ? list.find((t) => t && t.id === id) || null : null);
     const mkMatch = (key, a, b) => {
+      const ov = state.finalsOverrides?.[divKey]?.[key];
+      // Xếp đội thủ công (nếu có) thay cho cặp tự động của slot này.
+      if (ov && typeof ov === "object") {
+        if (typeof ov.a === "string") a = findTeam(ov.a);
+        if (typeof ov.b === "string") b = findTeam(ov.b);
+      }
       const res = getFinalMatchResult(divKey, key);
-      return { key, a, b, res, out: pickOutcome(res, a, b) };
+      return { key, a, b, res, out: pickOutcome(res, a, b), manual: Boolean(ov && typeof ov === "object") };
     };
 
     let rSlots = null;
@@ -1467,7 +1513,7 @@
       { id: "standings", label: t("tabStandings") },
       { id: "finals", label: t("tabFinals") },
       { id: "players", label: t("tabPlayers") }
-    ];
+    ].filter((tb) => !(state.config.hideFinalsTab && tb.id === "finals"));
     if (isUnlocked) tabs.push({ id: "admin", label: t("tabAdmin") });
     mobile.innerHTML = tabs
       .map((tb) => `<button class="nav-tab ${activeTab === tb.id ? "active" : ""}" data-tab="${tb.id}" type="button">${tb.label}</button>`)
@@ -1496,7 +1542,7 @@
       { id: "standings", label: t("navTable"), icon: NAV_ICONS.standings },
       { id: "finals", label: t("navFinal"), icon: NAV_ICONS.finals },
       { id: "players", label: t("navPlayer"), icon: NAV_ICONS.players }
-    ];
+    ].filter((it) => !(state.config.hideFinalsTab && it.id === "finals"));
     if (isUnlocked) items.push({ id: "admin", label: t("navAdmin"), icon: NAV_ICONS.admin });
     nav.innerHTML = items
       .map(
@@ -1527,6 +1573,17 @@
     // Show Admin tab ONLY when logged into Admin mode
     const adminTabBtn = document.getElementById("adminNavTab");
     if (adminTabBtn) adminTabBtn.style.display = isUnlocked ? "" : "none";
+
+    // Ẩn tab Chung kết khi cấu hình tắt; đang đứng ở đó thì quay về Tổng quan
+    const hideFinals = Boolean(state.config.hideFinalsTab);
+    const finalsNavTab = document.getElementById("finalsNavTab");
+    if (finalsNavTab) finalsNavTab.style.display = hideFinals ? "none" : "";
+    if (hideFinals && activeTab === "finals") {
+      activeTab = "overview";
+      document.querySelectorAll(".tab-panel").forEach((p) => {
+        p.classList.toggle("active", p.id === "panel-overview");
+      });
+    }
 
     // Auth button text: "Admin" when locked, "Logout" when unlocked (both VI and DE)
     const authBtn = document.getElementById("authToggleBtn");
@@ -2514,20 +2571,25 @@
     return `
       <div class="bracket-match ${divKey} ${isFinalMatch ? "is-final-match" : ""}">
         <div class="bracket-match-head">
-          <span>${escapeHtml(title)}</span>
+          <span>${escapeHtml(title)}${mInfo.manual ? `<span class="bracket-manual-tag">${t("arrangeManualTag")}</span>` : ""}</span>
           <span class="status-text ${statusCls}">${isLive ? '<span class="live-dot"></span>' : ""}${statusTxt}</span>
         </div>
         ${renderSide(mInfo.a, fallbackA, r.s1, winA, winB)}
         ${renderSide(mInfo.b, fallbackB, r.s2, winB, winA)}
         ${
-          canScore
-            ? `<div class="bracket-match-foot">
-                <button type="button" class="btn-score-action unlocked" data-edit-final="${divKey}:${mInfo.key}">
+          (() => {
+            const btns = [];
+            if (canScore) {
+              btns.push(`<button type="button" class="btn-score-action unlocked" data-edit-final="${divKey}:${mInfo.key}">
                   ${ICONS.edit}
                   <span>${isFinal || isLive ? t("editScore") : t("recordScore")}</span>
-                </button>
-              </div>`
-            : ""
+                </button>`);
+            }
+            if (isUnlocked) {
+              btns.push(`<button type="button" class="btn-score-action" data-arrange-final="${divKey}:${mInfo.key}">${t("arrangeTeamsBtn")}</button>`);
+            }
+            return btns.length ? `<div class="bracket-match-foot">${btns.join("")}</div>` : "";
+          })()
         }
       </div>
     `;
@@ -2553,7 +2615,9 @@
                 ? `<select id="finalsSeedingSelect" class="select-sm" aria-label="Seeding">
                     <option value="overall" ${cfg.finalSeedingMode === "overall" ? "selected" : ""}>${t("seedingOverall")}</option>
                     <option value="by-group" ${cfg.finalSeedingMode === "by-group" ? "selected" : ""}>${t("seedingByGroup")}</option>
-                  </select>`
+                  </select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="finalsHideTabBtn">${t("hideFinalsTabBtn")}</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="finalsResetArrangeBtn">${t("arrangeResetBtn")}</button>`
                 : ""
             }
           </div>
@@ -2725,6 +2789,22 @@
       state.config.finalSeedingMode = e.target.value;
       saveState();
       renderAll();
+    });
+
+    panel.querySelector("#finalsHideTabBtn")?.addEventListener("click", () => {
+      state.config.hideFinalsTab = true;
+      saveState();
+      showToast(t("finalsTabHiddenToast"));
+      switchTab("overview");
+    });
+
+    panel.querySelector("#finalsResetArrangeBtn")?.addEventListener("click", () => {
+      showConfirm(t("arrangeResetConfirm"), () => {
+        state.finalsOverrides = { gold: {}, silver: {} };
+        saveState();
+        renderAll();
+        showToast(t("arrangeResetToast"));
+      });
     });
   }
 
@@ -2941,6 +3021,10 @@
               <input type="checkbox" id="ruleAllowDraws" ${cfg.allowDraws ? "checked" : ""} />
               <span>${t("allowDrawsLabel")}</span>
             </label>
+            <label class="field-check">
+              <input type="checkbox" id="ruleHideFinalsTab" ${cfg.hideFinalsTab ? "checked" : ""} />
+              <span>${t("hideFinalsTabLabel")}</span>
+            </label>
             <button type="submit" class="btn btn-primary btn-sm">${t("saveRules")}</button>
           </form>
         </div>
@@ -3018,6 +3102,7 @@
       state.config.finalSeedingMode = document.getElementById("ruleSeedingMode").value;
       state.config.strictScoring = document.getElementById("ruleStrictScoring").checked;
       state.config.allowDraws = document.getElementById("ruleAllowDraws").checked;
+      state.config.hideFinalsTab = document.getElementById("ruleHideFinalsTab").checked;
       saveState();
       renderAll();
       showToast(t("rulesSavedToast"));
@@ -3334,6 +3419,77 @@
       openModal("scoreModal");
       setTimeout(() => document.getElementById("scoreInput1").focus(), 60);
     });
+  }
+
+  function slotLabel(slotKey) {
+    if (/^r[1-4]$/.test(slotKey)) return `${t("round1Label")} ${slotKey.slice(1)}`;
+    if (/^qf[1-4]$/.test(slotKey)) return `${t("quarterfinalLabel")} ${slotKey.slice(2)}`;
+    if (/^sf[12]$/.test(slotKey)) return `${t("semifinalLabel")} ${slotKey.slice(2)}`;
+    if (slotKey === "final") return t("finalMatchLabel");
+    if (slotKey === "third") return t("thirdPlaceLabel");
+    return slotKey;
+  }
+
+  let finalArrangeTarget = null;
+
+  function openFinalArrangeModal(divKey, slotKey) {
+    if (!isUnlocked) return;
+    const div = getFinalDivisions()[divKey];
+    if (!div) return;
+    const bracket = resolveBracket(div.key, div.teams);
+    const mInfo = bracket[slotKey];
+    if (!mInfo) return;
+
+    finalArrangeTarget = { divKey, slotKey };
+    const optionHtml = [`<option value="">${escapeHtml(t("arrangeNone"))}</option>`]
+      .concat(
+        div.teams.map(
+          (team) =>
+            `<option value="${escapeHtml(team.id)}">${escapeHtml(`${team.id} · ${team.pairLabel} — ${formatTeamShort(team)}`)}</option>`
+        )
+      )
+      .join("");
+    const selA = document.getElementById("finalArrangeA");
+    const selB = document.getElementById("finalArrangeB");
+    selA.innerHTML = optionHtml;
+    selB.innerHTML = optionHtml;
+
+    const ov = state.finalsOverrides?.[divKey]?.[slotKey];
+    selA.value = ov ? ov.a || "" : mInfo.a?.id || "";
+    selB.value = ov ? ov.b || "" : mInfo.b?.id || "";
+
+    document.getElementById("finalArrangeTitle").textContent = `${t("arrangeModalTitle")} · ${div.label} · ${slotLabel(slotKey)}`;
+    document.getElementById("finalArrangeError").textContent = "";
+    openModal("finalArrangeModal");
+  }
+
+  function saveFinalArrange() {
+    if (!finalArrangeTarget) return;
+    const { divKey, slotKey } = finalArrangeTarget;
+    const a = document.getElementById("finalArrangeA").value || null;
+    const b = document.getElementById("finalArrangeB").value || null;
+    if (a && b && a === b) {
+      document.getElementById("finalArrangeError").textContent = t("arrangeSameTeamErr");
+      return;
+    }
+    if (!state.finalsOverrides) state.finalsOverrides = { gold: {}, silver: {} };
+    if (!state.finalsOverrides[divKey]) state.finalsOverrides[divKey] = {};
+    if (!a && !b) delete state.finalsOverrides[divKey][slotKey];
+    else state.finalsOverrides[divKey][slotKey] = { a, b };
+    saveState();
+    closeModal("finalArrangeModal");
+    renderAll();
+    showToast(t("arrangeSavedToast"));
+  }
+
+  function autoFinalArrangeSlot() {
+    if (!finalArrangeTarget) return;
+    const { divKey, slotKey } = finalArrangeTarget;
+    if (state.finalsOverrides?.[divKey]) delete state.finalsOverrides[divKey][slotKey];
+    saveState();
+    closeModal("finalArrangeModal");
+    renderAll();
+    showToast(t("arrangeAutoToast"));
   }
 
   // ============================================
@@ -4012,6 +4168,7 @@
   // ============================================
   function switchTab(tab) {
     if (tab === "admin" && !isUnlocked) return;
+    if (tab === "finals" && state.config.hideFinalsTab) return;
     activeTab = tab;
     document.querySelectorAll(".tab-panel").forEach((p) => {
       p.classList.toggle("active", p.id === `panel-${tab}`);
@@ -4101,6 +4258,8 @@
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
       btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
     });
+    document.getElementById("finalArrangeSaveBtn").addEventListener("click", saveFinalArrange);
+    document.getElementById("finalArrangeAutoBtn").addEventListener("click", autoFinalArrangeSlot);
     document.querySelectorAll(".modal-backdrop").forEach((bg) => {
       bg.addEventListener("click", (e) => {
         if (e.target === bg) closeModal(bg.id);
@@ -4177,6 +4336,13 @@
         e.stopPropagation();
         const [divKey, slotKey] = editFinalBtn.dataset.editFinal.split(":");
         openFinalScoreModal(divKey, slotKey);
+        return;
+      }
+      const arrangeFinalBtn = e.target.closest("[data-arrange-final]");
+      if (arrangeFinalBtn) {
+        e.stopPropagation();
+        const [divKey, slotKey] = arrangeFinalBtn.dataset.arrangeFinal.split(":");
+        openFinalArrangeModal(divKey, slotKey);
         return;
       }
       const editBtn = e.target.closest("[data-edit-match]");

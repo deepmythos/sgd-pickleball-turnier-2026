@@ -32,7 +32,7 @@
           <span class="nav-count tabular" id="navMatchBadge">0/60</span>
         </button>
         <button class="nav-tab" data-tab="standings" type="button" data-i18n="tabStandings">Bảng xếp hạng</button>
-        <button class="nav-tab" data-tab="finals" type="button" data-i18n="tabFinals">Chung kết</button>
+        <button class="nav-tab" data-tab="finals" id="finalsNavTab" type="button" data-i18n="tabFinals">Chung kết</button>
         <button class="nav-tab" data-tab="players" type="button" data-i18n="tabPlayers">Vận động viên</button>
         <button class="nav-tab" data-tab="admin" id="adminNavTab" type="button" data-i18n="tabAdmin" style="display:none;">Quản trị</button>
       </nav>
@@ -390,6 +390,28 @@
         <div class="modal-footer-inline">
           <button type="button" class="btn btn-secondary" data-close-modal="confirmModal" data-i18n="cancel">Hủy</button>
           <button type="button" class="btn btn-danger" id="confirmOkBtn" data-i18n="confirm">Xác nhận</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FINAL ARRANGE TEAMS -->
+  <div class="modal-backdrop" id="finalArrangeModal" aria-hidden="true">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="finalArrangeTitle">
+      <div class="modal-header">
+        <h3 id="finalArrangeTitle">Xếp đội trận</h3>
+        <button class="icon-close" data-close-modal="finalArrangeModal" type="button" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="field"><label for="finalArrangeA" data-i18n="arrangeTeamA">Đội A</label><select id="finalArrangeA"></select></div>
+        <div class="field"><label for="finalArrangeB" data-i18n="arrangeTeamB">Đội B</label><select id="finalArrangeB"></select></div>
+        <p id="finalArrangeError" class="field-error" role="alert"></p>
+        <div class="modal-footer-inline">
+          <button type="button" class="btn btn-secondary" id="finalArrangeAutoBtn" data-i18n="arrangeAutoBtn">Theo thể lệ</button>
+          <button type="button" class="btn btn-secondary" data-close-modal="finalArrangeModal" data-i18n="cancel">Hủy</button>
+          <button type="button" class="btn btn-primary" id="finalArrangeSaveBtn" data-i18n="arrangeSaveBtn">Lưu</button>
         </div>
       </div>
     </div>

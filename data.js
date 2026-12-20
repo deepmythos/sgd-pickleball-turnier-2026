@@ -27,6 +27,7 @@ window.PICKLEBALL_SEED_DATA = {
     finalMax: 21,
     finalWinBy: 2,
     finalSeedingMode: "by-group",
+    "hideFinalsTab": false,
     strictScoring: true
   },
   groups: [
