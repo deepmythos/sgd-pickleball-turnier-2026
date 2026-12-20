@@ -17,7 +17,7 @@ window.PICKLEBALL_SEED_DATA = {
     winPoints: 2,
     drawPoints: 1,
     lossPoints: 0,
-    qualifyCount: 8,
+    qualifyCount: 16,
     allowDraws: false,
     defaultTargetPoints: 11,
     vorrundeTarget: 11,
@@ -26,7 +26,7 @@ window.PICKLEBALL_SEED_DATA = {
     finalTarget: 15,
     finalMax: 21,
     finalWinBy: 2,
-    finalSeedingMode: "overall",
+    finalSeedingMode: "by-group",
     strictScoring: true
   },
   groups: [

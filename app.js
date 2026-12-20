@@ -129,7 +129,7 @@
       prOverall: "Bảng xếp hạng tổng (40 VĐV)",
       prOverallSub: "Đánh dấu suất Gold & Silber",
       prFinals: "Vòng chung kết (Gold & Silber)",
-      prFinalsSub: "Đội hình 1+8, 2+7, 3+6, 4+5 & nhánh đấu",
+      prFinalsSub: "Đội hình hạt đối xứng & nhánh đấu (Gold 16 · Silber 24)",
       prOrientation: "Hướng giấy A4",
       prLandscape: "Ngang (Landscape)",
       prPortrait: "Dọc (Portrait)",
@@ -219,6 +219,8 @@
       overallRanking: "BXH tổng",
       finalsTeamsTitle: "Đội hình",
       semifinalLabel: "Bán kết",
+      quarterfinalLabel: "Tứ kết",
+      round1Label: "Vòng loại",
       finalMatchLabel: "Chung kết",
       thirdPlaceLabel: "Tranh hạng 3",
       place1: "Hạng 1",
@@ -228,8 +230,8 @@
       winnerOf: "Thắng",
       loserOf: "Thua",
       seedingModeLabel: "Phân bảng Finalrunde",
-      seedingOverall: "BXH tổng (1–8 Gold, 9–16 Silber)",
-      seedingByGroup: "Theo bảng (Top 2 Gold, #3–4 Silber)",
+      seedingOverall: "BXH tổng (1–16 Gold, 17–40 Silber)",
+      seedingByGroup: "Theo bảng (Top 4 mỗi bảng Gold, còn lại Silber)",
       vorrundeTargetLbl: "Vorrunde đích",
       vorrundeMaxLbl: "Vorrunde tối đa",
       finalTargetLbl: "Final đích",
@@ -348,7 +350,7 @@
       prOverall: "Gesamttabelle (40 Spieler)",
       prOverallSub: "Gold- und Silber-Plätze markiert",
       prFinals: "Finalrunde (Gold & Silber)",
-      prFinalsSub: "Teams 1+8, 2+7, 3+6, 4+5 & Baum",
+      prFinalsSub: "Paarungen & Baum (Gold 16 · Silber 24)",
       prOrientation: "A4-Ausrichtung",
       prLandscape: "Querformat (Landscape)",
       prPortrait: "Hochformat (Portrait)",
@@ -438,6 +440,8 @@
       overallRanking: "Gesamt",
       finalsTeamsTitle: "Teams",
       semifinalLabel: "Halbfinale",
+      quarterfinalLabel: "Viertelfinale",
+      round1Label: "Qualifikationsrunde",
       finalMatchLabel: "Finale",
       thirdPlaceLabel: "Spiel um Platz 3",
       place1: "Platz 1",
@@ -447,8 +451,8 @@
       winnerOf: "Sieger",
       loserOf: "Verlierer",
       seedingModeLabel: "Quali-Modus Finalrunde",
-      seedingOverall: "Gesamt (1–8 Gold, 9–16 Silber)",
-      seedingByGroup: "Je Gruppe (Top 2 Gold, 3–4 Silber)",
+      seedingOverall: "Gesamt (1–16 Gold, 17–40 Silber)",
+      seedingByGroup: "Je Gruppe (Top 4 Gold, Rest Silber)",
       vorrundeTargetLbl: "Vorrunde Ziel",
       vorrundeMaxLbl: "Vorrunde Max",
       finalTargetLbl: "Finale Ziel",
@@ -661,8 +665,8 @@
 
   function createDefaultFinals() {
     return {
-      gold: { sf1: null, sf2: null, third: null, final: null },
-      silver: { sf1: null, sf2: null, third: null, final: null }
+      gold: { qf1: null, qf2: null, qf3: null, qf4: null, sf1: null, sf2: null, third: null, final: null },
+      silver: { r1: null, r2: null, r3: null, r4: null, qf1: null, qf2: null, qf3: null, qf4: null, sf1: null, sf2: null, third: null, final: null }
     };
   }
 
@@ -1117,14 +1121,18 @@
     return all;
   }
 
-  function buildPairedTeams(players8) {
-    const p = (idx) => players8[idx] || null;
-    return [
-      { id: "T1", pairLabel: "1 + 8", p1: p(0), p2: p(7), seed1: 1, seed2: 8 },
-      { id: "T2", pairLabel: "2 + 7", p1: p(1), p2: p(6), seed1: 2, seed2: 7 },
-      { id: "T3", pairLabel: "3 + 6", p1: p(2), p2: p(5), seed1: 3, seed2: 6 },
-      { id: "T4", pairLabel: "4 + 5", p1: p(3), p2: p(4), seed1: 4, seed2: 5 }
-    ];
+  function buildPairedTeams(players) {
+    const n = players.length - (players.length % 2);
+    const k = n / 2;
+    const p = (idx) => players[idx] || null;
+    return Array.from({ length: k }, (_, i) => ({
+      id: `T${i + 1}`,
+      pairLabel: `${i + 1} + ${n - i}`,
+      p1: p(i),
+      p2: p(n - 1 - i),
+      seed1: i + 1,
+      seed2: n - i
+    }));
   }
 
   function getFinalDivisions() {
@@ -1134,17 +1142,17 @@
     if (state.config.finalSeedingMode === "by-group") {
       for (const g of state.groups) {
         const st = computeStandingsForGroup(g.id);
-        goldPlayers.push(...st.rows.slice(0, 2).map((r) => ({ ...r, groupRank: r.rank })));
-        silverPlayers.push(...st.rows.slice(2, 4).map((r) => ({ ...r, groupRank: r.rank })));
+        goldPlayers.push(...st.rows.slice(0, 4).map((r) => ({ ...r, groupRank: r.rank })));
+        silverPlayers.push(...st.rows.slice(4).map((r) => ({ ...r, groupRank: r.rank })));
       }
       goldPlayers.sort(compareRankingRows);
       silverPlayers.sort(compareRankingRows);
     } else {
-      goldPlayers = overall.slice(0, 8);
-      silverPlayers = overall.slice(8, 16);
+      goldPlayers = overall.slice(0, 16);
+      silverPlayers = overall.slice(16);
     }
-    goldPlayers = goldPlayers.slice(0, 8).map((r, i) => ({ ...r, divSeed: i + 1 }));
-    silverPlayers = silverPlayers.slice(0, 8).map((r, i) => ({ ...r, divSeed: i + 1 }));
+    goldPlayers = goldPlayers.map((r, i) => ({ ...r, divSeed: i + 1 }));
+    silverPlayers = silverPlayers.map((r, i) => ({ ...r, divSeed: i + 1 }));
     return {
       overall,
       gold: { key: "gold", label: t("goldRound"), players: goldPlayers, teams: buildPairedTeams(goldPlayers) },
@@ -1165,32 +1173,56 @@
   }
 
   function resolveBracket(divKey, teams) {
-    const r1 = getFinalMatchResult(divKey, "sf1");
-    const r2 = getFinalMatchResult(divKey, "sf2");
-    const r3 = getFinalMatchResult(divKey, "third");
-    const rF = getFinalMatchResult(divKey, "final");
-
+    const list = Array.isArray(teams) ? teams : [];
+    const tm = (idx) => list[idx] || null;
     const pickOutcome = (r, a, b) => {
       if (!isValidFinal(r) || r.s1 === r.s2) return { win: null, lose: null };
       return r.s1 > r.s2 ? { win: a, lose: b } : { win: b, lose: a };
     };
+    const mkMatch = (key, a, b) => {
+      const res = getFinalMatchResult(divKey, key);
+      return { key, a, b, res, out: pickOutcome(res, a, b) };
+    };
 
-    const sf1A = teams[0], sf1B = teams[3]; // 1+8 vs 4+5
-    const sf2A = teams[1], sf2B = teams[2]; // 2+7 vs 3+6
-    const o1 = pickOutcome(r1, sf1A, sf1B);
-    const o2 = pickOutcome(r2, sf2A, sf2B);
+    let rSlots = null;
+    let qf1A = tm(0), qf2A = tm(3), qf3A = tm(1), qf4A = tm(2);
+    let qf1B, qf2B, qf3B, qf4B;
 
-    const fA = o1.win, fB = o2.win;
-    const tA = o1.lose, tB = o2.lose;
-    const oF = fA && fB ? pickOutcome(rF, fA, fB) : { win: null, lose: null };
-    const o3 = tA && tB ? pickOutcome(r3, tA, tB) : { win: null, lose: null };
+    if (list.length >= 12) {
+      // Silber 12 đội: 4 trận vòng loại rồi tứ kết
+      rSlots = {
+        r1: mkMatch("r1", tm(7), tm(8)),   // T8 vs T9
+        r2: mkMatch("r2", tm(4), tm(11)),  // T5 vs T12
+        r3: mkMatch("r3", tm(6), tm(9)),   // T7 vs T10
+        r4: mkMatch("r4", tm(5), tm(10))   // T6 vs T11
+      };
+      qf1B = rSlots.r1.out.win;
+      qf2B = rSlots.r2.out.win;
+      qf3B = rSlots.r3.out.win;
+      qf4B = rSlots.r4.out.win;
+    } else {
+      // Gold 8 đội: vào thẳng tứ kết
+      qf1B = tm(7); // T8
+      qf2B = tm(4); // T5
+      qf3B = tm(6); // T7
+      qf4B = tm(5); // T6
+    }
+
+    const qf1 = mkMatch("qf1", qf1A, qf1B);
+    const qf2 = mkMatch("qf2", qf2A, qf2B);
+    const qf3 = mkMatch("qf3", qf3A, qf3B);
+    const qf4 = mkMatch("qf4", qf4A, qf4B);
+    const sf1 = mkMatch("sf1", qf1.out.win, qf2.out.win);
+    const sf2 = mkMatch("sf2", qf3.out.win, qf4.out.win);
+    const final = mkMatch("final", sf1.out.win, sf2.out.win);
+    const third = mkMatch("third", sf1.out.lose, sf2.out.lose);
 
     return {
-      sf1: { key: "sf1", a: sf1A, b: sf1B, res: r1, out: o1 },
-      sf2: { key: "sf2", a: sf2A, b: sf2B, res: r2, out: o2 },
-      final: { key: "final", a: fA, b: fB, res: rF, out: oF },
-      third: { key: "third", a: tA, b: tB, res: r3, out: o3 },
-      podium: { first: oF.win, second: oF.lose, third: o3.win }
+      ...(rSlots || {}),
+      qf1, qf2, qf3, qf4,
+      sf1, sf2,
+      final, third,
+      podium: { first: final.out.win, second: final.out.lose, third: third.out.win }
     };
   }
 
@@ -2379,7 +2411,7 @@
                   .map((r) => {
                     const divTag = data.completedMatches > 0 ? divMap.get(r.name) : null;
                     const inQualZone = Boolean(divTag);
-                    const isCutoff = cfg.finalSeedingMode === "by-group" && r.rank === 2 || cfg.finalSeedingMode === "by-group" && r.rank === 4;
+                    const isCutoff = cfg.finalSeedingMode === "by-group" && r.rank === 4;
                     const diffCls = r.diff > 0 ? "diff-pos" : r.diff < 0 ? "diff-neg" : "diff-zero";
                     const diffStr = r.diff > 0 ? `+${r.diff}` : `${r.diff}`;
                     let qualCls = "provisional";
@@ -2458,7 +2490,7 @@
   }
 
   // ============================================
-  // TAB: FINALRUNDE (Gold & Silber — 1+8, 2+7, 3+6, 4+5 · bis 15, +2, max 21)
+  // TAB: FINALRUNDE (Gold 16 · Silber 24 · bis 15, +2, max 21)
   // ============================================
   function renderBracketMatchCard(divKey, mInfo, title, fallbackA, fallbackB, isFinalMatch) {
     const r = mInfo.res;
@@ -2563,7 +2595,7 @@
                   const diffStr = r.diff > 0 ? `+${r.diff}` : `${r.diff}`;
                   const qCls = isGold ? "gold" : isSilver ? "silver" : "provisional";
                   const qTxt = isGold ? t("qualGold") : isSilver ? t("qualSilver") : "–";
-                  const cutoff = r.overallRank === 8 || r.overallRank === 16;
+                  const cutoff = r.overallRank === 16;
                   return `
                     <tr class="${cutoff ? "qual-cutoff" : ""}" data-open-player="${escapeHtml(r.name)}">
                       <td class="col-rank"><span class="rank-num ${isGold ? "top-1" : isSilver ? "top-qual" : ""}">${r.overallRank}</span></td>
@@ -2597,6 +2629,14 @@
         `;
       };
 
+      const isSilverBracket = div.teams.length >= 12;
+      const qfCards = [
+        renderBracketMatchCard(div.key, bracket.qf1, `${t("quarterfinalLabel")} 1`, "T1", isSilverBracket ? `${t("winnerOf")} ${t("round1Label")} 1` : "T8", false),
+        renderBracketMatchCard(div.key, bracket.qf2, `${t("quarterfinalLabel")} 2`, "T4", isSilverBracket ? `${t("winnerOf")} ${t("round1Label")} 2` : "T5", false),
+        renderBracketMatchCard(div.key, bracket.qf3, `${t("quarterfinalLabel")} 3`, "T2", isSilverBracket ? `${t("winnerOf")} ${t("round1Label")} 3` : "T7", false),
+        renderBracketMatchCard(div.key, bracket.qf4, `${t("quarterfinalLabel")} 4`, "T3", isSilverBracket ? `${t("winnerOf")} ${t("round1Label")} 4` : "T6", false)
+      ];
+
       bodyHtml = `
         <div class="finals-division-card">
           <div class="finals-head ${div.key}">
@@ -2606,7 +2646,7 @@
 
           <div class="finals-body">
             <div>
-              <h4 class="player-section-title">${t("finalsTeamsTitle")} (1+8 · 2+7 · 3+6 · 4+5)</h4>
+              <h4 class="player-section-title">${t("finalsTeamsTitle")} ${div.teams.map((tm) => tm.pairLabel).join(" · ")}</h4>
               <div class="finals-teams-grid">
                 ${div.teams
                   .map(
@@ -2622,10 +2662,25 @@
             </div>
 
             <div class="bracket-grid">
+              ${
+                isSilverBracket
+                  ? `<div class="bracket-col">
+                      <div class="bracket-col-title">${t("round1Label")}</div>
+                      ${renderBracketMatchCard(div.key, bracket.r1, `${t("round1Label")} 1`, "T8", "T9", false)}
+                      ${renderBracketMatchCard(div.key, bracket.r2, `${t("round1Label")} 2`, "T5", "T12", false)}
+                      ${renderBracketMatchCard(div.key, bracket.r3, `${t("round1Label")} 3`, "T7", "T10", false)}
+                      ${renderBracketMatchCard(div.key, bracket.r4, `${t("round1Label")} 4`, "T6", "T11", false)}
+                    </div>`
+                  : ""
+              }
+              <div class="bracket-col">
+                <div class="bracket-col-title">${t("quarterfinalLabel")}</div>
+                ${qfCards.join("")}
+              </div>
               <div class="bracket-col">
                 <div class="bracket-col-title">${t("semifinalLabel")}</div>
-                ${renderBracketMatchCard(div.key, bracket.sf1, `${t("semifinalLabel")} 1 (1+8 vs 4+5)`, "1+8", "4+5", false)}
-                ${renderBracketMatchCard(div.key, bracket.sf2, `${t("semifinalLabel")} 2 (2+7 vs 3+6)`, "2+7", "3+6", false)}
+                ${renderBracketMatchCard(div.key, bracket.sf1, `${t("semifinalLabel")} 1`, `${t("winnerOf")} ${t("quarterfinalLabel")} 1`, `${t("winnerOf")} ${t("quarterfinalLabel")} 2`, false)}
+                ${renderBracketMatchCard(div.key, bracket.sf2, `${t("semifinalLabel")} 2`, `${t("winnerOf")} ${t("quarterfinalLabel")} 3`, `${t("winnerOf")} ${t("quarterfinalLabel")} 4`, false)}
               </div>
               <div class="bracket-col">
                 <div class="bracket-col-title">${t("finalMatchLabel")} · ${t("thirdPlaceLabel")}</div>
@@ -3243,6 +3298,14 @@
       document.getElementById("editMatchFromScoreBtn").style.display = "none";
 
       const titleMap = {
+        r1: `${t("round1Label")} 1`,
+        r2: `${t("round1Label")} 2`,
+        r3: `${t("round1Label")} 3`,
+        r4: `${t("round1Label")} 4`,
+        qf1: `${t("quarterfinalLabel")} 1`,
+        qf2: `${t("quarterfinalLabel")} 2`,
+        qf3: `${t("quarterfinalLabel")} 3`,
+        qf4: `${t("quarterfinalLabel")} 4`,
         sf1: `${t("semifinalLabel")} 1`,
         sf2: `${t("semifinalLabel")} 2`,
         final: t("finalMatchLabel"),
@@ -3661,7 +3724,7 @@
         .map((r) => {
           const isG = goldSet.has(r.name);
           const isS = silverSet.has(r.name);
-          const cls = r.overallRank === 8 || r.overallRank === 16 ? "row-cutoff" : "";
+          const cls = r.overallRank === 16 ? "row-cutoff" : "";
           const stTxt = isG ? t("qualGold") : isS ? t("qualSilver") : "–";
           return `
             <tr class="${cls}">
@@ -3745,8 +3808,20 @@
                 </tr>
               </thead>
               <tbody>
-                ${matchRow(`${t("semifinalLabel")} 1 (1+8 vs 4+5)`, br.sf1, "1+8", "4+5")}
-                ${matchRow(`${t("semifinalLabel")} 2 (2+7 vs 3+6)`, br.sf2, "2+7", "3+6")}
+                ${
+                  br.r1
+                    ? `${matchRow(`${t("round1Label")} 1`, br.r1, "T8", "T9")}
+                       ${matchRow(`${t("round1Label")} 2`, br.r2, "T5", "T12")}
+                       ${matchRow(`${t("round1Label")} 3`, br.r3, "T7", "T10")}
+                       ${matchRow(`${t("round1Label")} 4`, br.r4, "T6", "T11")}`
+                    : ""
+                }
+                ${matchRow(`${t("quarterfinalLabel")} 1`, br.qf1, "T1", br.r1 ? `${t("winnerOf")} ${t("round1Label")} 1` : "T8")}
+                ${matchRow(`${t("quarterfinalLabel")} 2`, br.qf2, "T4", br.r1 ? `${t("winnerOf")} ${t("round1Label")} 2` : "T5")}
+                ${matchRow(`${t("quarterfinalLabel")} 3`, br.qf3, "T2", br.r1 ? `${t("winnerOf")} ${t("round1Label")} 3` : "T7")}
+                ${matchRow(`${t("quarterfinalLabel")} 4`, br.qf4, "T3", br.r1 ? `${t("winnerOf")} ${t("round1Label")} 4` : "T6")}
+                ${matchRow(`${t("semifinalLabel")} 1`, br.sf1, `${t("winnerOf")} ${t("quarterfinalLabel")} 1`, `${t("winnerOf")} ${t("quarterfinalLabel")} 2`)}
+                ${matchRow(`${t("semifinalLabel")} 2`, br.sf2, `${t("winnerOf")} ${t("quarterfinalLabel")} 3`, `${t("winnerOf")} ${t("quarterfinalLabel")} 4`)}
                 ${matchRow(t("finalMatchLabel"), br.final, `${t("winnerOf")} ${t("semifinalLabel")} 1`, `${t("winnerOf")} ${t("semifinalLabel")} 2`)}
                 ${matchRow(t("thirdPlaceLabel"), br.third, `${t("loserOf")} ${t("semifinalLabel")} 1`, `${t("loserOf")} ${t("semifinalLabel")} 2`)}
               </tbody>
