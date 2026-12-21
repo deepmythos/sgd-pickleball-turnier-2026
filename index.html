@@ -4,9 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Pickleball Turnier 2026</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="preload" href="assets/fonts/inter-variable.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="styles.css" />
   <link rel="icon" type="image/jpeg" href="assets/sgd-pickleball-logo.jpg" />
   <meta name="theme-color" content="#044E8D" />
@@ -75,6 +73,9 @@
   <footer class="app-footer no-print">
     <div class="footer-inner">
       <span id="footerInfo">Pickleball Turnier 2026 · Courts 1–4</span>
+      <div class="footer-links">
+        <button type="button" class="footer-link" id="privacyLinkBtn" data-i18n="privacyLink">Bảo mật</button>
+      </div>
     </div>
   </footer>
 
@@ -361,11 +362,11 @@
         </div>
         <div class="field">
           <label for="newPwInput" data-i18n="newPw">Mật khẩu mới</label>
-          <input type="password" id="newPwInput" minlength="4" required />
+          <input type="password" id="newPwInput" minlength="8" required />
         </div>
         <div class="field">
           <label for="confirmPwInput" data-i18n="confirmPw">Xác nhận</label>
-          <input type="password" id="confirmPwInput" minlength="4" required />
+          <input type="password" id="confirmPwInput" minlength="8" required />
         </div>
         <p class="field-error" id="changePwError" role="alert"></p>
         <div class="modal-footer-inline">
@@ -392,6 +393,19 @@
           <button type="button" class="btn btn-danger" id="confirmOkBtn" data-i18n="confirm">Xác nhận</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PRIVACY NOTICE (DATENSCHUTZ) -->
+  <div class="modal-backdrop" id="privacyModal" aria-hidden="true">
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="privacyModalTitle">
+      <div class="modal-header">
+        <h3 id="privacyModalTitle" data-i18n="privacyTitle">Thông báo bảo mật</h3>
+        <button class="icon-close" data-close-modal="privacyModal" type="button" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body privacy-body" id="privacyModalBody"></div>
     </div>
   </div>
 

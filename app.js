@@ -2,12 +2,8 @@
   "use strict";
 
   const STORAGE_KEY = "pb_turnier_2026_state_v1";
-  const SESSION_AUTH_KEY = "pb_turnier_2026_unlocked_v1";
-  const SESSION_ROLE_KEY = "pb_turnier_2026_role_v1";
-  const PW_SALT = "pb_sgd_v1:";
-  const DEFAULT_PW_HASH = "a63c5bb1df5631c9f0223562e45e86b4613dfdbcd3fb31364c2d8284b51aee02";
-  const DEFAULT_SUPER_PW_HASH = "804a8cec6b0aa69dc467be2068cffa69046b02f483266ae14cc85641fe252e0d";
   const REMOTE_STATE_URL = "/api/state";
+  const REMOTE_AUTH_URL = "/api/auth";
   const SYNC_POLL_MS = 3000;
   const SEED = window.PICKLEBALL_SEED_DATA;
 
@@ -15,83 +11,12 @@
     return JSON.parse(JSON.stringify(obj));
   }
 
-  // ============================================
-  // PURE-JS SHA-256 (works on file:// & https://)
-  // ============================================
-  function sha256Hex(ascii) {
-    const utf8 = unescape(encodeURIComponent(ascii));
-    const mathPow = Math.pow;
-    const maxWord = mathPow(2, 32);
-    let i, j;
-    let result = "";
-    const words = [];
-    const bitLength = utf8.length * 8;
-    let hash = sha256Hex._h || [];
-    let k = sha256Hex._k || [];
-    let primeCounter = k.length;
-
-    const isComposite = {};
-    for (let candidate = 2; primeCounter < 64; candidate++) {
-      if (!isComposite[candidate]) {
-        for (i = 0; i < 313; i += candidate) isComposite[i] = candidate;
-        hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
-        k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
-      }
-    }
-    sha256Hex._h = hash.slice(0);
-    sha256Hex._k = k.slice(0);
-    hash = hash.slice(0, 8);
-
-    let msg = utf8 + "\x80";
-    while ((msg.length % 64) - 56) msg += "\x00";
-    for (i = 0; i < msg.length; i++) {
-      j = msg.charCodeAt(i);
-      words[i >> 2] |= j << (((3 - i) % 4) * 8);
-    }
-    words[words.length] = (bitLength / maxWord) | 0;
-    words[words.length] = bitLength;
-
-    const rr = (v, n) => (v >>> n) | (v << (32 - n));
-    for (j = 0; j < words.length;) {
-      const w = words.slice(j, (j += 16));
-      const oldHash = hash.slice(0);
-      for (i = 0; i < 64; i++) {
-        const w15 = w[i - 15], w2 = w[i - 2];
-        const a = hash[0], e = hash[4];
-        const temp1 =
-          hash[7] +
-          (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) +
-          ((e & hash[5]) ^ (~e & hash[6])) +
-          k[i] +
-          (w[i] =
-            i < 16
-              ? w[i]
-              : (w[i - 16] +
-                  (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) +
-                  w[i - 7] +
-                  (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) |
-                0);
-        const temp2 =
-          (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) +
-          ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
-        hash = [(temp1 + temp2) | 0].concat(hash);
-        hash[4] = (hash[4] + temp1) | 0;
-        hash.pop();
-      }
-      for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
-    }
-
-    for (i = 0; i < 8; i++) {
-      for (j = 3; j + 1; j--) {
-        const b = (hash[i] >> (j * 8)) & 255;
-        result += (b < 16 ? "0" : "") + b.toString(16);
-      }
-    }
-    return result;
-  }
-
-  function hashPassword(pw) {
-    return sha256Hex(PW_SALT + String(pw));
+  function stripCredentialFields(obj) {
+    if (!obj || typeof obj !== "object") return obj;
+    const copy = clone(obj);
+    delete copy.pwHash;
+    delete copy.superPwHash;
+    return copy;
   }
 
   const ICONS = {
@@ -201,6 +126,13 @@
       pwLabel: "Mật khẩu",
       unlock: "Đăng nhập",
       pwWrong: "Sai mật khẩu",
+      pwTooManyAttempts: "Quá nhiều lần thử sai. Vui lòng thử lại sau.",
+      pwNotConfigured: "Chưa cấu hình mật khẩu Admin trên máy chủ.",
+      pwManagedByEnv: "Mật khẩu này đang do biến môi trường máy chủ quản lý.",
+      authRequiresServer: "Đăng nhập Admin yêu cầu máy chủ API (/api/auth).",
+      privacyLink: "Bảo mật",
+      privacyTitle: "Thông báo bảo mật (Datenschutz)",
+      close: "Đóng",
       scoreNeedBoth: "Nhập đủ 2 tỷ số hợp lệ",
       scoreNoDraw: "Không cho phép hòa",
       scoreRuleInvalid: "Quy tắc: tới {t} (+{w}), tối đa {m}",
@@ -284,7 +216,7 @@
       updatePw: "Cập nhật",
       pwChangedToast: "Đã đổi mật khẩu",
       pwMismatch: "Xác nhận không khớp",
-      pwTooShort: "Tối thiểu 4 ký tự",
+      pwTooShort: "Tối thiểu 8 ký tự",
       adminDataTitle: "Dữ liệu",
       exportJson: "Xuất JSON",
       importJson: "Nhập JSON",
@@ -439,6 +371,13 @@
       pwLabel: "Passwort",
       unlock: "Anmelden",
       pwWrong: "Falsches Passwort",
+      pwTooManyAttempts: "Zu viele Fehlversuche. Bitte später erneut versuchen.",
+      pwNotConfigured: "Admin-Passwort ist auf dem Server nicht konfiguriert.",
+      pwManagedByEnv: "Dieses Passwort wird über Server-Umgebungsvariablen verwaltet.",
+      authRequiresServer: "Admin-Login erfordert den Server-Endpunkt (/api/auth).",
+      privacyLink: "Datenschutz",
+      privacyTitle: "Datenschutzhinweise",
+      close: "Schließen",
       scoreNeedBoth: "Beide Punkte eingeben",
       scoreNoDraw: "Remis deaktiviert",
       scoreRuleInvalid: "Regel: bis {t} (+{w}), max. {m}",
@@ -522,7 +461,7 @@
       updatePw: "Aktualisieren",
       pwChangedToast: "Passwort geändert",
       pwMismatch: "Stimmt nicht überein",
-      pwTooShort: "Min. 4 Zeichen",
+      pwTooShort: "Min. 8 Zeichen",
       adminDataTitle: "Daten",
       exportJson: "JSON Export",
       importJson: "JSON Import",
@@ -659,9 +598,9 @@
   } catch {}
   let state = loadState();
   let lang = state.lang || "vi";
-  let authRole = sessionStorage.getItem(SESSION_ROLE_KEY) || (sessionStorage.getItem(SESSION_AUTH_KEY) === "1" ? "admin" : "viewer");
-  if (!["viewer", "admin", "super"].includes(authRole)) authRole = "viewer";
-  let isUnlocked = authRole === "admin" || authRole === "super";
+  let authRole = "viewer";
+  let isUnlocked = false;
+  let envManaged = { admin: false, super: false };
   const isSuperAdmin = () => authRole === "super";
   let activeTab = "overview";
   let pendingUnlockAction = null;
@@ -707,8 +646,6 @@
   function createDefaultState() {
     return {
       lang: "vi",
-      pwHash: DEFAULT_PW_HASH,
-      superPwHash: DEFAULT_SUPER_PW_HASH,
       meta: clone(SEED.meta),
       config: clone(SEED.config),
       groups: clone(SEED.groups),
@@ -723,25 +660,24 @@
   function normalizeState(parsed) {
     const defFinals = createDefaultFinals();
     if (!parsed || typeof parsed !== "object") return createDefaultState();
+    const clean = stripCredentialFields(parsed);
     return applyPlayerNameFixes({
       ...createDefaultState(),
-      ...parsed,
-      pwHash: parsed.pwHash || DEFAULT_PW_HASH,
-      superPwHash: parsed.superPwHash || DEFAULT_SUPER_PW_HASH,
-      meta: { ...clone(SEED.meta), ...(parsed.meta || {}) },
-      config: { ...clone(SEED.config), ...(parsed.config || {}) },
-      groups: Array.isArray(parsed.groups) && parsed.groups.length ? parsed.groups : clone(SEED.groups),
-      matches: Array.isArray(parsed.matches) ? parsed.matches : clone(SEED.matches),
-      results: parsed.results && typeof parsed.results === "object" ? parsed.results : {},
+      ...clean,
+      meta: { ...clone(SEED.meta), ...(clean.meta || {}) },
+      config: { ...clone(SEED.config), ...(clean.config || {}) },
+      groups: Array.isArray(clean.groups) && clean.groups.length ? clean.groups : clone(SEED.groups),
+      matches: Array.isArray(clean.matches) ? clean.matches : clone(SEED.matches),
+      results: clean.results && typeof clean.results === "object" ? clean.results : {},
       finals: {
-        gold: { ...defFinals.gold, ...(parsed.finals?.gold || {}) },
-        silver: { ...defFinals.silver, ...(parsed.finals?.silver || {}) }
+        gold: { ...defFinals.gold, ...(clean.finals?.gold || {}) },
+        silver: { ...defFinals.silver, ...(clean.finals?.silver || {}) }
       },
       finalsOverrides: {
-        gold: { ...(parsed.finalsOverrides?.gold || {}) },
-        silver: { ...(parsed.finalsOverrides?.silver || {}) }
+        gold: { ...(clean.finalsOverrides?.gold || {}) },
+        silver: { ...(clean.finalsOverrides?.silver || {}) }
       },
-      audit: Array.isArray(parsed.audit) ? parsed.audit : []
+      audit: Array.isArray(clean.audit) ? clean.audit : []
     });
   }
 
@@ -749,7 +685,19 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return createDefaultState();
-      return normalizeState(JSON.parse(raw));
+      const parsed = JSON.parse(raw);
+      const hadLegacyCreds =
+        parsed &&
+        typeof parsed === "object" &&
+        (Object.prototype.hasOwnProperty.call(parsed, "pwHash") ||
+          Object.prototype.hasOwnProperty.call(parsed, "superPwHash"));
+      const normalized = normalizeState(parsed);
+      if (hadLegacyCreds) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+        } catch {}
+      }
+      return normalized;
     } catch (e) {
       console.error("loadState failed:", e);
       return createDefaultState();
@@ -758,7 +706,7 @@
 
   function writeLocalCache() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stripCredentialFields(state)));
     } catch (e) {
       console.error("Save failed:", e);
     }
@@ -787,10 +735,34 @@
     return typeof fetch === "function" && /^https?:$/.test(window.location.protocol);
   }
 
-  function authHashForWrite() {
-    if (authRole === "super") return state.superPwHash || DEFAULT_SUPER_PW_HASH;
-    if (authRole === "admin") return state.pwHash || DEFAULT_PW_HASH;
-    return DEFAULT_PW_HASH;
+  async function initAuthSession() {
+    if (!remoteAvailable()) return;
+    try {
+      const res = await fetch(REMOTE_AUTH_URL, {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store"
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!data) return;
+      if (data.envManaged && typeof data.envManaged === "object") {
+        envManaged = {
+          admin: Boolean(data.envManaged.admin),
+          super: Boolean(data.envManaged.super)
+        };
+      }
+      if (data.authenticated && (data.role === "admin" || data.role === "super")) {
+        authRole = data.role;
+        isUnlocked = true;
+      } else {
+        authRole = "viewer";
+        isUnlocked = false;
+      }
+      renderAll();
+    } catch (e) {
+      console.error("Auth check failed:", e);
+    }
   }
 
   function isUserEditing() {
@@ -842,17 +814,22 @@
     }
     pushing = true;
     setSyncStatus("saving");
-    const headers = { "Content-Type": "application/json", "X-Admin-Hash": authHashForWrite() };
+    const headers = { "Content-Type": "application/json" };
     if (remoteRev) headers["X-Base-Rev"] = remoteRev;
     try {
       const res = await fetch(REMOTE_STATE_URL, {
         method: "PUT",
+        credentials: "same-origin",
         headers,
-        body: JSON.stringify(state),
+        body: JSON.stringify(stripCredentialFields(state)),
         cache: "no-store"
       });
-      if (res.status === 401) {
+      if (res.status === 401 || res.status === 403) {
+        authRole = "viewer";
+        isUnlocked = false;
+        if (activeTab === "admin") activeTab = "overview";
         setSyncStatus("auth-error");
+        renderAll();
         showToast(t("syncAuthError"), { error: true });
         return;
       }
@@ -940,6 +917,7 @@
       return;
     }
     renderSyncBadge();
+    await initAuthSession();
     await syncPull();
     setInterval(() => syncPull(), SYNC_POLL_MS);
     document.addEventListener("visibilitychange", () => {
@@ -1454,11 +1432,18 @@
     setTimeout(() => document.getElementById("pwInput").focus(), 60);
   }
 
-  function lockAdmin() {
+  async function lockAdmin() {
+    if (remoteAvailable()) {
+      try {
+        await fetch(REMOTE_AUTH_URL, {
+          method: "DELETE",
+          credentials: "same-origin",
+          cache: "no-store"
+        });
+      } catch {}
+    }
     authRole = "viewer";
     isUnlocked = false;
-    sessionStorage.removeItem(SESSION_AUTH_KEY);
-    sessionStorage.removeItem(SESSION_ROLE_KEY);
     if (activeTab === "admin") activeTab = "overview";
     document.querySelectorAll(".tab-panel").forEach((p) => {
       p.classList.toggle("active", p.id === `panel-${activeTab}`);
@@ -3129,15 +3114,14 @@
           try {
             const parsed = JSON.parse(String(reader.result));
             if (!parsed || typeof parsed !== "object" || !parsed.results) throw new Error("bad");
+            const cleanParsed = stripCredentialFields(parsed);
             state = {
               ...createDefaultState(),
-              ...parsed,
-              pwHash: parsed.pwHash || state.pwHash,
-              superPwHash: parsed.superPwHash || state.superPwHash,
-              meta: { ...clone(SEED.meta), ...(parsed.meta || {}) },
-              config: { ...clone(SEED.config), ...(parsed.config || {}) },
-              groups: Array.isArray(parsed.groups) && parsed.groups.length ? parsed.groups : clone(SEED.groups),
-              matches: Array.isArray(parsed.matches) ? parsed.matches : clone(SEED.matches)
+              ...cleanParsed,
+              meta: { ...clone(SEED.meta), ...(cleanParsed.meta || {}) },
+              config: { ...clone(SEED.config), ...(cleanParsed.config || {}) },
+              groups: Array.isArray(cleanParsed.groups) && cleanParsed.groups.length ? cleanParsed.groups : clone(SEED.groups),
+              matches: Array.isArray(cleanParsed.matches) ? cleanParsed.matches : clone(SEED.matches)
             };
             saveState();
             renderAll();
@@ -3167,11 +3151,7 @@
         if (!isSuperAdmin()) return;
         showConfirm(t("resetSeedConfirmMsg"), () => {
           if (!isSuperAdmin()) return;
-          const keepHash = state.pwHash;
-          const keepSuperHash = state.superPwHash;
           state = createDefaultState();
-          state.pwHash = keepHash;
-          state.superPwHash = keepSuperHash;
           state.lang = lang;
           pushAudit(null, lang === "de" ? "PDF-Original geladen" : "Khôi phục dữ liệu gốc");
           saveState();
@@ -3629,7 +3609,7 @@
   function exportJSON() {
     downloadFile(
       `pickleball_backup_${state.meta.dateLabel.replace(/[^0-9a-zA-Z_-]/g, "_")}.json`,
-      JSON.stringify({ exportedAt: new Date().toISOString(), ...state }, null, 2),
+      JSON.stringify({ exportedAt: new Date().toISOString(), ...stripCredentialFields(state) }, null, 2),
       "application/json;charset=utf-8"
     );
   }
@@ -4177,6 +4157,76 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function renderPrivacyModalContent() {
+    const body = document.getElementById("privacyModalBody");
+    if (!body) return;
+    if (lang === "de") {
+      body.innerHTML = `
+        <div>
+          <h4>1. Keine externen Fonts, kein Tracking</h4>
+          <p>Diese Anwendung lädt die Schriftart <strong>Inter</strong> vollständig lokal vom eigenen Server (Self-Hosting). Es werden keine Verbindungen zu Google Fonts, externen CDNs, Analyse- oder Werbediensten aufgebaut.</p>
+        </div>
+        <div>
+          <h4>2. Technisch notwendige Speicherung</h4>
+          <ul>
+            <li><strong>Lokaler Speicher (localStorage):</strong> Der Turnierstand wird zur schnellen Anzeige und Offline-Nutzung lokal im Browser gespeichert (Schlüssel <code>pb_turnier_2026_state_v1</code>). Es werden keine Passwörter oder Passwort-Hashes lokal gespeichert.</li>
+            <li><strong>Admin-Sitzungscookie:</strong> Nur nach Anmeldung im Admin-Bereich wird ein technisch notwendiges, signiertes Session-Cookie (<code>pb_session</code>, <code>HttpOnly</code>, <code>SameSite=Strict</code>, max. 8 Stunden) gesetzt.</li>
+          </ul>
+        </div>
+        <div>
+          <h4>3. Turnierdaten &amp; Hosting</h4>
+          <p>Turnierdaten (Teilnehmernamen, Gruppen, Spielpläne, Ergebnisse sowie Admin-Protokolleinträge) werden über Serverfunktionen (<code>/api/state</code>, <code>/api/auth</code>) bei <strong>Vercel</strong> (private Vercel-Blob-Speicherung) verarbeitet und abgerufen. Beim Aufruf können vom Hosting-Anbieter technisch bedingt Server-Zugriffsdaten (z. B. IP-Adresse, Zeitstempel, User-Agent) in Protokollen verarbeitet werden.</p>
+        </div>
+        <div>
+          <h4>4. Betroffenenrechte (Art. 15–21 DSGVO)</h4>
+          <p>Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung sowie Widerspruch bezüglich Ihrer personenbezogenen Daten.</p>
+        </div>
+        <div class="privacy-note">
+          <strong>Hinweis für den Betreiber:</strong> Bitte ergänzen Sie vor dem produktiven Einsatz die Kontaktdaten der verantwortlichen Stelle für Datenschutzanfragen (Name, Anschrift, E-Mail).
+        </div>
+        <div class="modal-footer-inline">
+          <button type="button" class="btn btn-secondary" data-close-modal="privacyModal">${escapeHtml(t("close"))}</button>
+        </div>
+      `;
+    } else {
+      body.innerHTML = `
+        <div>
+          <h4>1. Không tải font ngoài, không theo dõi</h4>
+          <p>Ứng dụng tự lưu trữ (self-host) font <strong>Inter</strong> trực tiếp trên máy chủ của ứng dụng. Không kết nối tới Google Fonts, CDN bên thứ ba hay dịch vụ phân tích/quảng cáo.</p>
+        </div>
+        <div>
+          <h4>2. Dữ liệu lưu trữ kỹ thuật cần thiết</h4>
+          <ul>
+            <li><strong>Bộ nhớ cục bộ (localStorage):</strong> Trạng thái giải đấu được lưu tạm trên trình duyệt (khóa <code>pb_turnier_2026_state_v1</code>) để tải nhanh và xem offline. Không lưu mật khẩu hay mã băm mật khẩu phía trình duyệt.</li>
+            <li><strong>Cookie phiên Admin:</strong> Chỉ khi đăng nhập Admin, máy chủ mới đặt một cookie phiên kỹ thuật bắt buộc (<code>pb_session</code>, <code>HttpOnly</code>, <code>SameSite=Strict</code>, tối đa 8 giờ).</li>
+          </ul>
+        </div>
+        <div>
+          <h4>3. Dữ liệu giải đấu &amp; Hosting</h4>
+          <p>Dữ liệu giải đấu (tên vận động viên, bảng đấu, lịch thi đấu, tỷ số và nhật ký thao tác Admin) được xử lý qua API (<code>/api/state</code>, <code>/api/auth</code>) và lưu riêng tư trên <strong>Vercel Blob</strong>. Khi truy cập, nhà cung cấp hosting có thể ghi nhận nhật ký kỹ thuật (địa chỉ IP, thời điểm, trình duyệt).</p>
+        </div>
+        <div>
+          <h4>4. Quyền của người có dữ liệu (Art. 15–21 DSGVO)</h4>
+          <p>Bạn có quyền yêu cầu truy cập, chỉnh sửa, xóa, hạn chế xử lý hoặc phản đối việc xử lý dữ liệu cá nhân của mình.</p>
+        </div>
+        <div class="privacy-note">
+          <strong>Lưu ý cho ban tổ chức:</strong> Vui lòng bổ sung thông tin liên hệ của đơn vị chịu trách nhiệm xử lý dữ liệu (tên, địa chỉ, email) trước khi vận hành chính thức.
+        </div>
+        <div class="modal-footer-inline">
+          <button type="button" class="btn btn-secondary" data-close-modal="privacyModal">${escapeHtml(t("close"))}</button>
+        </div>
+      `;
+    }
+    body.querySelectorAll("[data-close-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+    });
+  }
+
+  function openPrivacyModal() {
+    renderPrivacyModalContent();
+    openModal("privacyModal");
+  }
+
   function renderAll() {
     updateHeaderUI();
     if (activeTab === "overview") renderOverview();
@@ -4185,6 +4235,8 @@
     else if (activeTab === "finals") renderFinals();
     else if (activeTab === "players") renderPlayers();
     else if (activeTab === "admin") renderAdmin();
+    const pm = document.getElementById("privacyModal");
+    if (pm && pm.classList.contains("open")) renderPrivacyModalContent();
   }
 
   // ============================================
@@ -4222,6 +4274,7 @@
     });
 
     document.getElementById("printQuickBtn").addEventListener("click", openPrintModal);
+    document.getElementById("privacyLinkBtn")?.addEventListener("click", openPrivacyModal);
 
     document.getElementById("executePrintBtn").addEventListener("click", () => {
       const html = validateAndGetPrintHtml(false);
@@ -4397,37 +4450,65 @@
       inp.type = inp.type === "password" ? "text" : "password";
     });
 
-    // Password login (Admin / Super Admin via SHA-256)
-    document.getElementById("passwordForm").addEventListener("submit", (e) => {
+    // Password login (verified strictly server-side via /api/auth HttpOnly session cookie)
+    document.getElementById("passwordForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const entered = document.getElementById("pwInput").value;
-      const enteredHash = hashPassword(entered);
-      let nextRole = null;
-      if (enteredHash === state.superPwHash) nextRole = "super";
-      else if (enteredHash === state.pwHash) nextRole = "admin";
+      const err = document.getElementById("pwError");
+      const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+      err.textContent = "";
 
-      if (nextRole) {
-        authRole = nextRole;
-        isUnlocked = true;
-        sessionStorage.setItem(SESSION_AUTH_KEY, "1");
-        sessionStorage.setItem(SESSION_ROLE_KEY, nextRole);
-        const cb = pendingUnlockAction;
-        pendingUnlockAction = null;
-        closeModal("passwordModal");
-        updateHeaderUI();
-        renderAll();
-        showToast(t("unlockedToast"));
-        syncPull();
-        if (typeof cb === "function") cb();
-      } else {
-        const err = document.getElementById("pwError");
-        err.textContent = t("pwWrong");
-        const modal = document.querySelector("#passwordModal .modal");
+      if (!remoteAvailable()) {
+        err.textContent = t("authRequiresServer");
+        return;
+      }
+
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const res = await fetch(REMOTE_AUTH_URL, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: entered }),
+          cache: "no-store"
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && (data.role === "admin" || data.role === "super")) {
+          authRole = data.role;
+          isUnlocked = true;
+          if (data.envManaged && typeof data.envManaged === "object") {
+            envManaged = {
+              admin: Boolean(data.envManaged.admin),
+              super: Boolean(data.envManaged.super)
+            };
+          }
+          const cb = pendingUnlockAction;
+          pendingUnlockAction = null;
+          closeModal("passwordModal");
+          updateHeaderUI();
+          renderAll();
+          showToast(t("unlockedToast"));
+          syncPull();
+          if (typeof cb === "function") cb();
+          return;
+        }
+        if (res.status === 429) err.textContent = t("pwTooManyAttempts");
+        else if (res.status === 503) err.textContent = t("pwNotConfigured");
+        else if (res.status === 404 || res.status === 405) err.textContent = t("authRequiresServer");
+        else err.textContent = t("pwWrong");
+      } catch {
+        err.textContent = t("authRequiresServer");
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+
+      const modal = document.querySelector("#passwordModal .modal");
+      if (modal) {
         modal.classList.remove("shake");
         void modal.offsetWidth;
         modal.classList.add("shake");
-        document.getElementById("pwInput").select();
       }
+      document.getElementById("pwInput").select();
     });
 
     // Score modal controls
@@ -4752,8 +4833,8 @@
       });
     });
 
-    // Change password (Super Admin only)
-    document.getElementById("changePwForm").addEventListener("submit", (e) => {
+    // Change password (Super Admin only, executed strictly server-side via PUT /api/auth)
+    document.getElementById("changePwForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!isSuperAdmin()) return;
       const target = document.getElementById("changePwTarget").value;
@@ -4761,12 +4842,10 @@
       const newPw = document.getElementById("newPwInput").value;
       const confirmPw = document.getElementById("confirmPwInput").value;
       const err = document.getElementById("changePwError");
+      const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+      err.textContent = "";
 
-      if (hashPassword(oldPw) !== state.superPwHash) {
-        err.textContent = t("pwWrong");
-        return;
-      }
-      if (newPw.length < 4) {
+      if (newPw.length < 8) {
         err.textContent = t("pwTooShort");
         return;
       }
@@ -4774,17 +4853,51 @@
         err.textContent = t("pwMismatch");
         return;
       }
-      if (target === "super") {
-        state.superPwHash = hashPassword(newPw);
-        pushAudit(null, lang === "de" ? "Hauptadmin-Passwort geändert" : "Đổi mật khẩu Admin chính");
-      } else {
-        state.pwHash = hashPassword(newPw);
-        pushAudit(null, lang === "de" ? "Admin-Passwort geändert" : "Đổi mật khẩu Admin");
+      if (envManaged[target]) {
+        err.textContent = t("pwManagedByEnv");
+        return;
       }
-      saveState();
-      closeModal("changePwModal");
-      renderAll();
-      showToast(t("pwChangedToast"));
+
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const res = await fetch(REMOTE_AUTH_URL, {
+          method: "PUT",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            target,
+            currentPassword: oldPw,
+            newPassword: newPw
+          }),
+          cache: "no-store"
+        });
+        if (res.ok) {
+          pushAudit(
+            null,
+            target === "super"
+              ? lang === "de"
+                ? "Hauptadmin-Passwort geändert"
+                : "Đổi mật khẩu Admin chính"
+              : lang === "de"
+                ? "Admin-Passwort geändert"
+                : "Đổi mật khẩu Admin"
+          );
+          saveState();
+          closeModal("changePwModal");
+          renderAll();
+          showToast(t("pwChangedToast"));
+          return;
+        }
+        if (res.status === 409) err.textContent = t("pwManagedByEnv");
+        else if (res.status === 401) err.textContent = t("pwWrong");
+        else if (res.status === 403) err.textContent = t("syncAuthError");
+        else if (res.status === 400) err.textContent = t("pwTooShort");
+        else err.textContent = t("authRequiresServer");
+      } catch {
+        err.textContent = t("authRequiresServer");
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
     });
 
     document.getElementById("confirmOkBtn").addEventListener("click", () => {
